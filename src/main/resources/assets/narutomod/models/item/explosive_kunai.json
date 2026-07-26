@@ -1,6 +1,6 @@
 {
-  "parent": "narutomod:item/kunai",
+  "parent": "narutomod:custom/kunaiexplosive",
   "textures": {
-    "layer0": "narutomod:items/weapons/explosive_kunai"
+    "0": "narutomod:blocks/kunai_256"
   }
 }

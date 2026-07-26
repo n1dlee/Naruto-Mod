@@ -1,6 +1,6 @@
 {
-  "parent": "item/handheld",
+  "parent": "narutomod:custom/kusanagioro",
   "textures": {
-    "layer0": "narutomod:items/weapons/kusanagi"
+    "0": "narutomod:blocks/kusanagi_oroch"
   }
 }
