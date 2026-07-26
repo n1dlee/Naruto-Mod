@@ -1,6 +1,6 @@
 {
-  "parent": "narutomod:item/kunai",
+  "parent": "narutomod:custom/shuriken",
   "textures": {
-    "layer0": "narutomod:items/weapons/shuriken"
+    "0": "narutomod:blocks/shuriken"
   }
 }

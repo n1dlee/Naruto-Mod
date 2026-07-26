@@ -1,6 +1,6 @@
 {
-  "parent": "narutomod:item/kunai",
+  "parent": "narutomod:custom/senbon",
   "textures": {
-    "layer0": "narutomod:items/weapons/senbon"
+    "0": "narutomod:blocks/silver"
   }
 }

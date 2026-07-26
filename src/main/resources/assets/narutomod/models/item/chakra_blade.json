@@ -1,6 +1,6 @@
 {
-  "parent": "item/handheld",
+  "parent": "narutomod:custom/chakrablade",
   "textures": {
-    "layer0": "narutomod:items/weapons/chakra_blade"
+    "1": "narutomod:blocks/chakrablade"
   }
 }
