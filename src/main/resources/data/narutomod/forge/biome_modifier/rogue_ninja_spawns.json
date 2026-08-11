@@ -3,7 +3,7 @@
   "biomes": "#minecraft:is_overworld",
   "spawners": {
     "type": "narutomod:rogue_ninja",
-    "weight": 90,
+    "weight": 180,
     "minCount": 1,
     "maxCount": 3
   }
