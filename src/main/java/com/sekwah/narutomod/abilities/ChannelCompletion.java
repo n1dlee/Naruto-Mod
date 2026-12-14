@@ -48,9 +48,9 @@ public final class ChannelCompletion {
     /**
      * Finishes a channel and applies exactly the consequences it earned.
      *
-     * @param ticksChanneled how many ticks the SERVER ran the channel for. Zero means the
-     *                       channel was started and stopped inside one tick, so nothing was
-     *                       paid for and nothing is owed.
+     * @param ticksChanneled how many channel ticks the SERVER billed. Zero means nothing was
+     *                       paid for - the channel stopped inside one tick, or its first
+     *                       payment was refused - so nothing is owed.
      * @return true if the technique actually cast
      */
     public static boolean finish(Player player, INinjaData ninjaData, Ability ability,
