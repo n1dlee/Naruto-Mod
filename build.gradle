@@ -300,7 +300,9 @@ task discordupload {
     doLast {
         String discordWebhook = System.getenv("DISCORD_WEBHOOK")
 
-        if(discordWebhook != null) {
+        // GitHub Actions substitutes an empty string for a secret that is not set, so null is
+        // not the only "no webhook". Posting to "" fails the whole build after the tests pass.
+        if(discordWebhook != null && !discordWebhook.isBlank()) {
 
             CloseableHttpClient httpClient = HttpClients.createDefault()
             HttpPost uploadFile = new HttpPost(discordWebhook)
