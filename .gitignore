@@ -37,3 +37,7 @@ __pycache__/
 
 # Third-party mod (All Rights Reserved), kept locally for reference only
 NinshuOrigins/
+
+# 1.12.2 reference material, kept locally for porting, not published
+narutomod-1-12-2-jutsus/
+narutomod1-12-2-port/
