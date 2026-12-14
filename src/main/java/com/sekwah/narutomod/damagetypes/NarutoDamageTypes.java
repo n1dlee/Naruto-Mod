@@ -58,7 +58,9 @@ public class NarutoDamageTypes {
         register(context, RASENGAN, 0.1F);
         register(context, AMATERASU, 0.1F);
         register(context, CHIDORI, 0.1F);
-        register(context, EARTH_SPIKE, 0.1F);
-        register(context, TRIGRAM_PALMS);
+        // EARTH_SPIKE, TRIGRAM_PALMS, SUSANOO_CUT and ELEMENTAL_WIND are hand-written under
+        // src/main/resources/data/narutomod/damage_type. Generating them as well makes
+        // processResources fail on a duplicate entry, and the generated trigram_palms
+        // would drop the "never" difficulty scaling the hand-written one sets.
     }
 }
