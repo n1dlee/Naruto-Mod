@@ -1,6 +1,11 @@
 package com.sekwah.narutomod.abilities;
 
+import com.sekwah.narutomod.abilities.utility.ElementalTechnique;
+
+import java.util.Arrays;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Phase 15 C: the jutsu that must be LEARNED from a scroll before casting.
@@ -12,7 +17,7 @@ import java.util.Set;
  */
 public final class JutsuScrolls {
 
-    public static final Set<String> SCROLL_JUTSU = Set.of(
+    public static final Set<String> SCROLL_JUTSU = Stream.concat(Stream.of(
             // elemental
             "fireball",
             "water_bullet",
@@ -32,8 +37,8 @@ public final class JutsuScrolls {
             "flying_thunder_god",
             "eight_gates",
             "kuchiyose",
-            "sage_mode"
-    );
+            "sage_mode"), Arrays.stream(ElementalTechnique.values()).map(technique -> technique.id))
+            .collect(Collectors.toUnmodifiableSet());
 
     public static boolean requiresScroll(String jutsuPath) {
         return SCROLL_JUTSU.contains(jutsuPath);

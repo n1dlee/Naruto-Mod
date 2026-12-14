@@ -87,8 +87,8 @@ public class JutsuScreen extends Screen {
 
     private Button becomeANinja;
     private Button changeBack;
+    private Button startingSignature;
 
-    // --- Scroll state for the "other" column, since the full catalog no longer fits ---
     private int otherScrollOffset = 0;
     private int otherMaxScroll = 0;
     private int otherColX, otherColWidth, otherListTop, otherListBottom;
@@ -118,6 +118,7 @@ public class JutsuScreen extends Screen {
         }
         for (var entry : NarutoAbilities.ABILITY.getEntries()) {
             Ability ability = entry.get();
+            if (!ability.playerUsable()) continue;
             var resourceKey = NarutoRegistries.ABILITIES.getResourceKey(ability);
             if (resourceKey.isEmpty()) {
                 continue;
@@ -175,6 +176,10 @@ public class JutsuScreen extends Screen {
             PacketHandler.sendToServer(new ServerToggleNinjaPacket(false));
         }).pos(this.width / 2 - 49, buttonY).size(98, 20).build());
         changeBack.active = false;
+        startingSignature = this.addRenderableWidget(Button.builder(Component.translatable("mangekyo.signature.choose"),
+                ignored -> this.minecraft.setScreen(new MangekyoSignatureScreen()))
+                .bounds(this.width / 2 - 100, buttonY - 23, 200, 20).build());
+        startingSignature.visible = false;
 
         this.addRenderableWidget(Button.builder(Component.translatable("naruto.gui.jutsu.done"), (button) -> {
             this.onClose();
@@ -186,6 +191,8 @@ public class JutsuScreen extends Screen {
         super.tick();
         AtomicBoolean isNinja = new AtomicBoolean(false);
         var player = this.minecraft.player;
+        startingSignature.visible = player != null && player.getCapability(NinjaCapabilityHandler.NINJA_DATA)
+                .map(INinjaData::needsStartingMangekyo).orElse(false);
         if (player != null) {
             player.getCapability(NinjaCapabilityHandler.NINJA_DATA).ifPresent(ninjaData -> {
                 isNinja.set(ninjaData.isNinjaModeEnabled());

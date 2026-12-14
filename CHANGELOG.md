@@ -1,5 +1,55 @@
 # Changelog
 
+## 3.1.7-RELEASE (2026-11-29)
+
+* Added `/ninja summon <boss> [pos]` with name completion for all bosses. Manually spawned bosses receive their correct name, stats, chakra and equipment. Old variant IDs remain compatible.
+
+## 3.1.6-RELEASE (2026-11-29)
+
+* Added two Overworld landmarks: the Hidden Leaf market street in plains and an original Hidden Rain district in wetlands. Entrance and encounter anchors are stored separately from structure geometry.
+* Added terrain checks to reject flooded market sites, dry Rain sites, uneven ground and platforms the foundations cannot support. Existing generated chunks are not rebuilt.
+
+## 3.1.5-RELEASE (2026-11-29)
+
+* Rebuilt Konan's paper effects with folded projectile geometry, animated wings, and paper strips that wrap the actual target. Projectile travel and damage now share the same server-confirmed paths.
+* The Paper Sea reveals its prepared surface, opens a seam, and ignites four marked sections in order. It does not remove terrain. Update both the client and the server.
+
+## 3.1.4-RELEASE (2026-11-29)
+
+* Added Konan and updated the Deva Path appearance. Konan uses paper shuriken, a spear, binding sheets, a winged volley and a late-fight paper trap.
+* Deva Path now uses gravity rather than Preta Path effects. Pull and repulsion use the visible timing of the existing jutsu; a successful late-fight Chibaku can be cast once.
+
+## 3.1.3-RELEASE (2026-11-28)
+
+* Player Chibaku Tensei pulls across a 64-block radius and forms a 26-block-wide sphere 80 blocks above the cast point. Nagato retains his falling sphere and a larger pull zone. Terrain displacement remains temporary.
+* Earth Wall raises six columns of six segments and does not spend chakra if the full footprint cannot be reserved.
+* Ceiling walking keeps the camera upright and uses its horizontal heading for movement. Wall walking applies movement input once and corrects the head pose relative to the surface.
+* Fixed detached eye overlays in eight biju rigs and duplicate body geometry on Matatabi. Added paired walking motion to Matatabi and Kokuo.
+* Great Breakthrough now deals damage, and selected Wind and Lightning jutsu have larger hit volumes, longer reach, or higher damage.
+
+Multiplayer clients and servers must both use this version; the wall-walking input protocol changed.
+
+## 3.0-RELEASE (2026-11-26)
+
+For Minecraft 1.20.1, NeoForge 47.1.62, and Java 17. Requires SekCLib.
+
+* **Seven Susanoo forms.** Ribcage, skeleton, chakra sinew, humanoid, armor, wingless
+  standing avatar, and Perfect Susanoo. Itachi's boss encounter stops at the armored form.
+  Existing saved form IDs are retained.
+* **New avatar rigs and combat visuals.** Articulated hands, shared player and boss attack
+  poses, directional sword contact, and Yasaka Magatama released from the palm. Armor hits
+  show a local flash; the wingless and winged avatars use planted feet and a framed camera.
+* **Susanoo armor meter.** Shows remaining and maximum integrity, warns when the armor is
+  near breaking, and displays the recovery timer after it shatters.
+* **Jutsu and boss updates.** Revised effects, cast cues, projectile alignment, boss chakra
+  limits and encounter spacing, persistent Sharingan copies, and chakra sharing and refunds
+  for Shadow Clones. The `/ninja add everything` and `/ninja remove everything` commands
+  provide a temporary playtest loadout in worlds where commands are allowed.
+
+Replace the old mod JAR on both the client and server before joining multiplayer. Back up
+existing worlds before upgrading. The Gradle build and 361 automated tests passed; this
+release build was not manually playtested in Minecraft.
+
 ## 2.4-RELEASE (2026-08-16)
 
 Animation, effects and the boss fights. Most of this release exists because the mod looked

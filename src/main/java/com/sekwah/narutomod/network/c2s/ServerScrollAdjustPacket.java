@@ -8,8 +8,7 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /**
- * Mouse-wheel size/power adjustment while a tiered transformation (Susanoo / Kurama Cloak)
- * or a held Rasengan is active. direction is +1 (scrolled up) or -1 (scrolled down).
+ * Mouse-wheel power adjustment for Susanoo or Kurama Cloak.
  */
 public class ServerScrollAdjustPacket {
 
@@ -50,9 +49,6 @@ public class ServerScrollAdjustPacket {
                 player.getCapability(NinjaCapabilityHandler.NINJA_DATA).ifPresent(ninjaData -> {
                     if (ninjaData.isSusanooActive() || ninjaData.isKuramaCloakActive()) {
                         ninjaData.adjustTransformPower(msg.direction * 0.1f);
-                    }
-                    if (ninjaData.isRasenganHeld()) {
-                        ninjaData.adjustRasenganCharge((int) (msg.direction * 4));
                     }
                 });
             });

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["W W", "FIF", "FWF"],
+  "key": {
+    "W": { "item": "minecraft:white_wool" },
+    "F": { "item": "narutomod:fabric_reinforced" },
+    "I": { "item": "minecraft:iron_nugget" }
+  },
+  "result": { "item": "narutomod:anbu_field_cloak", "count": 1 }
+}

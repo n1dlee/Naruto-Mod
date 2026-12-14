@@ -1,7 +1,9 @@
 package com.sekwah.narutomod.item;
 
+import com.sekwah.narutomod.abilities.utility.ElementalTechnique;
 import com.sekwah.narutomod.item.armor.NarutoArmorItem;
 import com.sekwah.narutomod.item.armor.NarutoArmorMaterial;
+import com.sekwah.narutomod.item.armor.NarutoOutfitItems;
 import com.sekwah.narutomod.item.weapons.*;
 import com.sekwah.narutomod.sounds.NarutoSounds;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -11,11 +13,16 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
+
 import static com.sekwah.narutomod.NarutoMod.MOD_ID;
 
 public class NarutoItems {
 
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
+    public static final java.util.List<NarutoOutfitItems.Entry> OUTFITS = NarutoOutfitItems.register(ITEMS);
 
     public static final RegistryObject<Item> MODEL_TEST = ITEMS.register("model_test", ()
             -> new Item(new Item.Properties()));
@@ -26,6 +33,9 @@ public class NarutoItems {
 
     public static final RegistryObject<Item> SENBON = ITEMS.register("senbon", ()
             -> new SenbonItem(new Item.Properties()));
+
+    public static final RegistryObject<Item> POISON_SENBON = ITEMS.register("poison_senbon", ()
+            -> new SenbonItem(new Item.Properties().stacksTo(32), true));
 
     public static final RegistryObject<Item> EXPLOSIVE_KUNAI = ITEMS.register("explosive_kunai", ()
             -> new ExplosiveKunaiItem(new Item.Properties().stacksTo(16)));
@@ -56,6 +66,21 @@ public class NarutoItems {
             -> new NarutoArmorItem(NarutoArmorMaterial.ANBU_MAT, ArmorItem.Type.HELMET, new Item.Properties())
             .setShouldHideNameplate(true));
 
+    public static final RegistryObject<Item> OBITO_WAR_MASK = ITEMS.register("obito_war_mask", ()
+            -> new NarutoArmorItem(NarutoArmorMaterial.ANBU_MAT, ArmorItem.Type.HELMET,
+                    new Item.Properties().rarity(Rarity.RARE)).setShouldHideNameplate(true));
+
+    public static final RegistryObject<Item> HOKAGE_HAT = createKageHat("hokage_hat");
+    public static final RegistryObject<Item> KAZEKAGE_HAT = createKageHat("kazekage_hat");
+    public static final RegistryObject<Item> MIZUKAGE_HAT = createKageHat("mizukage_hat");
+    public static final RegistryObject<Item> RAIKAGE_HAT = createKageHat("raikage_hat");
+    public static final RegistryObject<Item> TSUCHIKAGE_HAT = createKageHat("tsuchikage_hat");
+
+    private static RegistryObject<Item> createKageHat(String id) {
+        return ITEMS.register(id, () -> new NarutoArmorItem(NarutoArmorMaterial.CHARACTER_CLOTHES,
+                ArmorItem.Type.HELMET, new Item.Properties().rarity(Rarity.UNCOMMON)));
+    }
+
     public static final RegistryObject<Item> FLAK_JACKET_NEW = ITEMS.register("flak_jacket_new", ()
             -> new NarutoArmorItem(NarutoArmorMaterial.FLAK_MAT, ArmorItem.Type.CHESTPLATE, new Item.Properties()));
 
@@ -64,6 +89,9 @@ public class NarutoItems {
 
     public static final RegistryObject<Item> ANBU_ARMOR = ITEMS.register("anbu_armor", ()
             -> new NarutoArmorItem(NarutoArmorMaterial.FLAK_STRONGER_MAT, ArmorItem.Type.CHESTPLATE, new Item.Properties()));
+
+    public static final RegistryObject<Item> ANBU_FIELD_CLOAK = ITEMS.register("anbu_field_cloak", ()
+            -> new NarutoArmorItem(NarutoArmorMaterial.CHARACTER_CLOTHES, ArmorItem.Type.CHESTPLATE, new Item.Properties()));
 
     public static final RegistryObject<Item> AKATSUKI_CLOAK = ITEMS.register("akatsuki_cloak", ()
             -> new NarutoArmorItem(NarutoArmorMaterial.CHARACTER_CLOTHES, ArmorItem.Type.CHESTPLATE, new Item.Properties()));
@@ -107,6 +135,12 @@ public class NarutoItems {
     public static final RegistryObject<Item> SMOKE_BOMB = ITEMS.register("smoke_bomb", ()
             -> new SmokeBombItem(new Item.Properties().stacksTo(16)));
 
+    public static final RegistryObject<Item> POISON_BOMB = ITEMS.register("poison_bomb", ()
+            -> new SmokeBombItem(new Item.Properties().stacksTo(12), true));
+
+    public static final RegistryObject<Item> MEDICAL_SCROLL = ITEMS.register("medical_scroll", ()
+            -> new MedicalScrollItem(new Item.Properties().stacksTo(8)));
+
     public static final RegistryObject<Item> SOLDIER_PILL = ITEMS.register("soldier_pill", ()
             -> new SoldierPillItem(new Item.Properties().stacksTo(16)));
 
@@ -119,7 +153,25 @@ public class NarutoItems {
     public static final RegistryObject<Item> SAMEHADA = ITEMS.register("samehada", ()
             -> new com.sekwah.narutomod.item.weapons.SamehadaItem(new Item.Properties().stacksTo(1)));
 
-    // --- Phase 17: the rest of the Seven Swordsmen of the Mist, plus Madara's war fan ---
+    public static final RegistryObject<Item> HIDAN_SCYTHE = ITEMS.register("scythe_hidan", ()
+            -> new HidanScytheItem(new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<Item> ANBU_SWORD = heroWeapon("anbu_sword", HeroWeaponItem.Form.ANBU, 3, -1.85f, Rarity.COMMON);
+    public static final RegistryObject<Item> MADARA_SCYTHE = heroWeapon("scythe_madara", HeroWeaponItem.Form.WAR_SCYTHE, 6, -2.85f, Rarity.RARE);
+    public static final RegistryObject<Item> BLACK_RECEIVER = heroWeapon("black_receiver", HeroWeaponItem.Form.BLACK_RECEIVER, 2, -1.9f, Rarity.RARE);
+    public static final RegistryObject<Item> YAGURA_STAFF = heroWeapon("yagura_staff", HeroWeaponItem.Form.YAGURA, 4, -2.55f, Rarity.UNCOMMON);
+    public static final RegistryObject<Item> ADAMANTINE_NYOI = heroWeapon("adamantine_nyoi", HeroWeaponItem.Form.ENMA, 5, -2.65f, Rarity.RARE);
+    public static final RegistryObject<Item> SASUKE_CHOKUTO = heroWeapon("chokuto", HeroWeaponItem.Form.CHOKUTO, 4, -2.1f, Rarity.RARE);
+    public static final RegistryObject<Item> SOUND_GAUNTLET = heroWeapon("sound_gauntlet", HeroWeaponItem.Form.SOUND_GAUNTLET, 2, -2f, Rarity.UNCOMMON);
+    public static final RegistryObject<Item> RETRACTABLE_SPEAR = heroWeapon("spear_retractable", HeroWeaponItem.Form.RETRACTABLE_SPEAR, 3, -2.25f, Rarity.UNCOMMON);
+    public static final RegistryObject<Item> TRIPLE_CLAW = heroWeapon("claw", HeroWeaponItem.Form.CLAW, 2, -1.65f, Rarity.COMMON);
+    public static final RegistryObject<Item> KUNAI_KNIFE = heroWeapon("kunai_blade", HeroWeaponItem.Form.KUNAI_KNIFE, 2, -1.5f, Rarity.COMMON);
+    public static final RegistryObject<Item> CLEAVER = heroWeapon("cleaver", HeroWeaponItem.Form.CLEAVER, 4, -2.75f, Rarity.COMMON);
+
+    private static RegistryObject<Item> heroWeapon(String id, HeroWeaponItem.Form form, int damage, float speed, Rarity rarity) {
+        return ITEMS.register(id, () -> new HeroWeaponItem(new Item.Properties().stacksTo(1).rarity(rarity), form, damage, speed));
+    }
+
     public static final RegistryObject<Item> NUIBARI = ITEMS.register("nuibari", ()
             -> new NuibariItem(new Item.Properties().stacksTo(1)));
 
@@ -138,32 +190,35 @@ public class NarutoItems {
     public static final RegistryObject<Item> GUNBAI = ITEMS.register("gunbai", ()
             -> new GunbaiItem(new Item.Properties().stacksTo(1)));
 
-    /**
-     * Temari's folding fan. Swung two-handed, so it is slow and it hits like a slab of iron -
-     * the reach is the point, not the speed.
-     */
-    public static final RegistryObject<Item> FOLDING_FAN = ITEMS.register("folding_fan", ()
-            -> new SwordItem(NinjaTier.KATANA, 5, -2.6F, new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> FOLDING_FAN = heroWeapon("folding_fan", HeroWeaponItem.Form.TEMARI, 5, -2.6F, Rarity.COMMON);
 
-    /** Phase 20: the marked kunai Minato threw ahead of himself. */
+    public static final RegistryObject<Item> THREE_PRONG_KUNAI = ITEMS.register("kunai_3prong", ()
+            -> new KunaiItem(new Item.Properties(), true));
+
     public static final RegistryObject<Item> HIRAISHIN_KUNAI = ITEMS.register("hiraishin_kunai", ()
             -> new HiraishinKunaiItem(new Item.Properties()));
 
     public static final RegistryObject<Item> BINGO_BOOK = ITEMS.register("bingo_book", ()
             -> new BingoBookItem(new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<Item> KURAMA_MEMORY_SEAL = ITEMS.register("kurama_memory_seal", ()
+            -> new KuramaMemorySealItem(new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<Item> BIJU_MAP = ITEMS.register("biju_map", ()
+            -> new BijuMapItem(new Item.Properties().stacksTo(1)));
+
     public static final RegistryObject<Item> CHAKRA_PAPER = ITEMS.register("chakra_paper", ()
             -> new ChakraPaperItem(new Item.Properties().stacksTo(16)));
 
-    /** Phase 16: rare drop from a defeated Mangekyo wielder — awakens the Rinnegan. */
+    /** Rare drop from a defeated Mangekyo wielder that awakens the Rinnegan. */
     public static final RegistryObject<Item> RINNEGAN_EYE = ITEMS.register("rinnegan_eye", ()
             -> new RinneganEyeItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC)));
 
-    /** Phase 23: cut from a fallen Uchiha — lets a non-Uchiha transplant a Sharingan. */
     /** The only route to a Byakugan for anyone not born Hyuga; dropped by Hinata. */
     public static final RegistryObject<Item> BYAKUGAN_EYE = ITEMS.register("byakugan_eye", ()
             -> new ByakuganEyeItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC)));
 
+    /** Lets a non-Uchiha transplant a Sharingan. */
     public static final RegistryObject<Item> SHARINGAN_EYE = ITEMS.register("sharingan_eye", ()
             -> new SharinganEyeItem(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
 
@@ -191,6 +246,16 @@ public class NarutoItems {
     public static final RegistryObject<Item> SCROLL_EIGHT_GATES = createScroll("eight_gates");
     public static final RegistryObject<Item> SCROLL_KUCHIYOSE = createScroll("kuchiyose");
     public static final RegistryObject<Item> SCROLL_SAGE_MODE = createScroll("sage_mode");
+
+    public static final Map<ElementalTechnique, RegistryObject<Item>> ELEMENTAL_SCROLLS = createElementalScrolls();
+
+    private static Map<ElementalTechnique, RegistryObject<Item>> createElementalScrolls() {
+        var scrolls = new EnumMap<ElementalTechnique, RegistryObject<Item>>(ElementalTechnique.class);
+        for (var technique : ElementalTechnique.values()) {
+            scrolls.put(technique, createScroll(technique.id));
+        }
+        return Collections.unmodifiableMap(scrolls);
+    }
 
     // Ninja Masks
 

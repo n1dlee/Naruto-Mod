@@ -1,0 +1,10 @@
+{
+  "type": "narutomod:landmark",
+  "biomes": "#narutomod:has_structure/hidden_rain",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {},
+  "template": "narutomod:landmarks/hidden_rain",
+  "deck": 8,
+  "site": "marsh"
+}

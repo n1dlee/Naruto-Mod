@@ -1,0 +1,9 @@
+{
+  "parent": "narutomod:custom/scythe3blade",
+  "textures": {
+    "0": "narutomod:blocks/scythe_3blade_red"
+  },
+  "overrides": [
+    { "predicate": { "narutomod:scythe_in_flight": 1 }, "model": "narutomod:item/scythe_hidan_grip" }
+  ]
+}

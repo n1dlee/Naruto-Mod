@@ -1,5 +1,7 @@
 package com.sekwah.narutomod.entity.projectile;
 
+import com.sekwah.narutomod.entity.MangekyoBossEntity;
+import com.sekwah.narutomod.util.FinalChakraGeometry;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -11,6 +13,12 @@ public abstract class NoArrowAbstractArrow extends AbstractArrow {
 
     protected NoArrowAbstractArrow(EntityType<? extends AbstractArrow> p_36721_, Level p_36722_) {
         super(p_36721_, p_36722_);
+    }
+
+    @Override
+    protected boolean canHitEntity(Entity candidate) {
+        return super.canHitEntity(candidate) && (!(this.getOwner() instanceof MangekyoBossEntity boss)
+                || !(candidate instanceof LivingEntity living) || FinalChakraGeometry.enemy(boss, living));
     }
 
     protected NoArrowAbstractArrow(EntityType<? extends AbstractArrow> p_36711_, double p_36712_, double p_36713_, double p_36714_, Level p_36715_) {

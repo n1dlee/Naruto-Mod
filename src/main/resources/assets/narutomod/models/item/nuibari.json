@@ -1,1 +1,8 @@
-{ "parent": "narutomod:custom/nuibari", "textures": { "3": "narutomod:blocks/nuibari" } }
+{
+  "parent": "narutomod:custom/nuibari",
+  "textures": { "3": "narutomod:blocks/nuibari" },
+  "display": {
+    "gui": { "rotation": [12, -28, 130], "translation": [2.5, 3.5, 0], "scale": [0.74, 0.74, 0.74] },
+    "ground": { "rotation": [0, 23, -9], "translation": [0, 4.5, 0], "scale": [0.72, 0.72, 0.72] }
+  }
+}

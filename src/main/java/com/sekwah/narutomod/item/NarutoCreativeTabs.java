@@ -24,6 +24,7 @@ public class NarutoCreativeTabs {
             .displayItems((parameters, output) -> {
                 output.accept(NarutoItems.KUNAI.get());
                 output.accept(NarutoItems.SENBON.get());
+                output.accept(NarutoItems.POISON_SENBON.get());
                 output.accept(NarutoItems.EXPLOSIVE_KUNAI.get());
                 output.accept(NarutoItems.SHURIKEN.get());
                 output.accept(NarutoBlocks.ITEM_PAPER_BOMB.get());
@@ -31,6 +32,8 @@ public class NarutoCreativeTabs {
                 output.accept(NarutoItems.CHAKRA_BLADE.get());
                 output.accept(NarutoItems.KUSANAGI.get());
                 output.accept(NarutoItems.SMOKE_BOMB.get());
+                output.accept(NarutoItems.POISON_BOMB.get());
+                output.accept(NarutoItems.MEDICAL_SCROLL.get());
                 output.accept(NarutoItems.SOLDIER_PILL.get());
                 output.accept(NarutoItems.FUMA_SHURIKEN.get());
                 output.accept(NarutoItems.KUBIKIRIBOCHO.get());
@@ -44,11 +47,27 @@ public class NarutoCreativeTabs {
                 output.accept(NarutoItems.FOLDING_FAN.get());
                 output.accept(NarutoItems.HIRAISHIN_KUNAI.get());
                 output.accept(NarutoItems.BINGO_BOOK.get());
+                output.accept(NarutoItems.KURAMA_MEMORY_SEAL.get());
+                output.accept(NarutoItems.BIJU_MAP.get());
+                output.accept(NarutoItems.HIDAN_SCYTHE.get());
+                output.accept(NarutoItems.ANBU_SWORD.get());
+                output.accept(NarutoItems.MADARA_SCYTHE.get());
+                output.accept(NarutoItems.BLACK_RECEIVER.get());
+                output.accept(NarutoItems.YAGURA_STAFF.get());
+                output.accept(NarutoItems.ADAMANTINE_NYOI.get());
+                output.accept(NarutoItems.SASUKE_CHOKUTO.get());
+                output.accept(NarutoItems.SOUND_GAUNTLET.get());
+                output.accept(NarutoItems.RETRACTABLE_SPEAR.get());
+                output.accept(NarutoItems.TRIPLE_CLAW.get());
+                output.accept(NarutoItems.KUNAI_KNIFE.get());
+                output.accept(NarutoItems.CLEAVER.get());
+                output.accept(NarutoItems.THREE_PRONG_KUNAI.get());
                 output.accept(NarutoItems.CHAKRA_PAPER.get());
                 output.accept(NarutoItems.RINNEGAN_EYE.get());
                 output.accept(NarutoItems.SHARINGAN_EYE.get());
                 output.accept(NarutoItems.BYAKUGAN_EYE.get());
                 output.accept(NarutoItems.SCROLL_FIREBALL.get());
+                NarutoItems.ELEMENTAL_SCROLLS.values().forEach(scroll -> output.accept(scroll.get()));
                 output.accept(NarutoItems.SCROLL_WATER_BULLET.get());
                 output.accept(NarutoItems.SCROLL_WATER_DRAGON.get());
                 output.accept(NarutoItems.SCROLL_EARTH_WALL.get());
@@ -78,9 +97,17 @@ public class NarutoCreativeTabs {
                 output.accept(NarutoItems.FLAK_JACKET_NEW.get());
                 output.accept(NarutoItems.FLAK_JACKET.get());
                 output.accept(NarutoItems.ANBU_ARMOR.get());
+                output.accept(NarutoItems.ANBU_FIELD_CLOAK.get());
+                output.accept(NarutoItems.OBITO_WAR_MASK.get());
+                output.accept(NarutoItems.HOKAGE_HAT.get());
+                output.accept(NarutoItems.KAZEKAGE_HAT.get());
+                output.accept(NarutoItems.MIZUKAGE_HAT.get());
+                output.accept(NarutoItems.RAIKAGE_HAT.get());
+                output.accept(NarutoItems.TSUCHIKAGE_HAT.get());
                 output.accept(NarutoItems.AKATSUKI_CLOAK.get());
                 output.accept(NarutoItems.LEAF_CLOAK.get());
                 output.accept(NarutoItems.SENJU_CLOAK.get());
+                NarutoItems.OUTFITS.forEach(entry -> output.accept(entry.item().get()));
             }).title(Component.translatable("narutomod_armor"))::build);
     public static RegistryObject<CreativeModeTab> HEADBANDS = CREATIVE_MODE_TABS.register("narutomod_headbands", CreativeModeTab.builder()
             .icon(() -> NarutoItems.HEADBAND_BLUE.get().getDefaultInstance())

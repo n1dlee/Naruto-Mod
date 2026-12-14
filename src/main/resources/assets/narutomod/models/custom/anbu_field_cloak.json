@@ -1,0 +1,290 @@
+{
+  "parent": "item/handheld",
+  "textures": {
+    "particle": "#cuff"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        2,
+        6.25
+      ],
+      "to": [
+        12,
+        13,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            9,
+            4,
+            13
+          ],
+          "texture": "#cloth"
+        },
+        "south": {
+          "uv": [
+            5,
+            9,
+            7,
+            13
+          ],
+          "texture": "#cloth"
+        },
+        "east": {
+          "texture": "#cuff"
+        },
+        "west": {
+          "texture": "#cuff"
+        },
+        "up": {
+          "texture": "#cuff"
+        },
+        "down": {
+          "texture": "#cuff"
+        }
+      }
+    },
+    {
+      "from": [
+        2.8,
+        10.2,
+        6
+      ],
+      "to": [
+        13.2,
+        13.6,
+        9.95
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            3,
+            9,
+            7,
+            10.3
+          ],
+          "texture": "#cloth"
+        },
+        "south": {
+          "uv": [
+            3,
+            9,
+            7,
+            10.3
+          ],
+          "texture": "#cloth"
+        },
+        "east": {
+          "texture": "#cuff"
+        },
+        "west": {
+          "texture": "#cuff"
+        },
+        "up": {
+          "texture": "#cuff"
+        },
+        "down": {
+          "texture": "#cuff"
+        }
+      }
+    },
+    {
+      "from": [
+        5.2,
+        12.5,
+        7.35
+      ],
+      "to": [
+        10.8,
+        14.9,
+        10.05
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cuff"
+        },
+        "south": {
+          "texture": "#cuff"
+        },
+        "east": {
+          "texture": "#cuff"
+        },
+        "west": {
+          "texture": "#cuff"
+        },
+        "up": {
+          "texture": "#cuff"
+        },
+        "down": {
+          "texture": "#cuff"
+        }
+      }
+    },
+    {
+      "from": [
+        7.2,
+        10.1,
+        5.8
+      ],
+      "to": [
+        8.8,
+        12,
+        6.4
+      ],
+      "faces": {
+        "north": {
+          "texture": "#clasp"
+        },
+        "south": {
+          "texture": "#clasp"
+        },
+        "east": {
+          "texture": "#clasp"
+        },
+        "west": {
+          "texture": "#clasp"
+        },
+        "up": {
+          "texture": "#clasp"
+        },
+        "down": {
+          "texture": "#clasp"
+        }
+      }
+    },
+    {
+      "from": [
+        4.2,
+        2,
+        9
+      ],
+      "to": [
+        7.85,
+        9,
+        10.4
+      ],
+      "rotation": {
+        "origin": [
+          6,
+          9,
+          9
+        ],
+        "axis": "x",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {
+          "texture": "#cuff"
+        },
+        "south": {
+          "uv": [
+            4.4,
+            9.1,
+            6,
+            13.7
+          ],
+          "texture": "#cloth"
+        },
+        "east": {
+          "texture": "#cuff"
+        },
+        "west": {
+          "texture": "#cuff"
+        },
+        "up": {
+          "texture": "#cuff"
+        },
+        "down": {
+          "texture": "#cuff"
+        }
+      }
+    },
+    {
+      "from": [
+        8.15,
+        2,
+        9
+      ],
+      "to": [
+        11.8,
+        9,
+        10.4
+      ],
+      "rotation": {
+        "origin": [
+          10,
+          9,
+          9
+        ],
+        "axis": "x",
+        "angle": -22.5
+      },
+      "faces": {
+        "north": {
+          "texture": "#cuff"
+        },
+        "south": {
+          "uv": [
+            4.4,
+            9.1,
+            6,
+            13.7
+          ],
+          "texture": "#cloth"
+        },
+        "east": {
+          "texture": "#cuff"
+        },
+        "west": {
+          "texture": "#cuff"
+        },
+        "up": {
+          "texture": "#cuff"
+        },
+        "down": {
+          "texture": "#cuff"
+        }
+      }
+    }
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        28,
+        29,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.92,
+        0.92,
+        0.92
+      ]
+    },
+    "ground": {
+      "rotation": [
+        72,
+        12,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.66,
+        0.66,
+        0.66
+      ]
+    }
+  }
+}

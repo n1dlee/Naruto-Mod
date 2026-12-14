@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "D  ",
+    "F F",
+    "F F"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:light_gray_dye"
+    },
+    "F": {
+      "item": "narutomod:fabric_reinforced"
+    }
+  },
+  "result": {
+    "item": "narutomod:cloud_field_boots",
+    "count": 1
+  }
+}

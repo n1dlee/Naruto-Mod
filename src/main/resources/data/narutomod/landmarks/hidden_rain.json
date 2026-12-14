@@ -1,0 +1,36 @@
+{
+  "template": "narutomod:landmarks/hidden_rain",
+  "size": [
+    68,
+    46,
+    60
+  ],
+  "origin": "Naruto-Mod original",
+  "anchors": {
+    "entrance": [
+      34,
+      9,
+      57
+    ],
+    "encounter": [
+      34,
+      9,
+      44
+    ],
+    "konan": [
+      28,
+      9,
+      39
+    ],
+    "deva": [
+      40,
+      9,
+      39
+    ],
+    "relay_room": [
+      33,
+      9,
+      13
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "parent": "narutomod:custom/palka_hiruzen",
+  "textures": {
+    "0": "narutomod:blocks/hiruzen_1"
+  },
+  "display": {
+    "firstperson_righthand": {
+      "rotation": [
+        10,
+        10,
+        0
+      ],
+      "translation": [
+        -1,
+        -3.5,
+        13
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        5.5
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        10,
+        10,
+        0
+      ],
+      "translation": [
+        -1,
+        -3.5,
+        13
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        5.5
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        10,
+        10,
+        0
+      ],
+      "translation": [
+        -1,
+        -3.5,
+        13
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        5.5
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        10,
+        10,
+        0
+      ],
+      "translation": [
+        -1,
+        -3.5,
+        13
+      ],
+      "scale": [
+        1.5,
+        1.5,
+        5.5
+      ]
+    }
+  }
+}

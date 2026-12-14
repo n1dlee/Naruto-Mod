@@ -1,0 +1,7 @@
+{
+  "parent": "narutomod:custom/kunaiblade",
+  "textures": {
+    "0": "narutomod:blocks/kunai_blade",
+    "particle": "narutomod:blocks/kunai_blade"
+  }
+}

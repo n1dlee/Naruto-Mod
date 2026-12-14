@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "F F",
+    "FDF",
+    "FFF"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:lime_dye"
+    },
+    "F": {
+      "item": "narutomod:fabric"
+    }
+  },
+  "result": {
+    "item": "narutomod:jiraiya_jacket",
+    "count": 1
+  }
+}

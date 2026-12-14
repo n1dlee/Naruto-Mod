@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "narutomod:scroll_earth_wall"
+    },
+    {
+      "item": "minecraft:mud"
+    },
+    {
+      "item": "minecraft:clay_ball"
+    }
+  ],
+  "result": {
+    "item": "narutomod:scroll_swamp_of_underworld"
+  }
+}

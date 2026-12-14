@@ -1,0 +1,14 @@
+{
+  "parent": "narutomod:custom/palka_hiruzen",
+  "textures": {
+    "0": "narutomod:blocks/hiruzen_1"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "narutomod:nyoi_extended": 1
+      },
+      "model": "narutomod:item/adamantine_nyoi_extended"
+    }
+  ]
+}

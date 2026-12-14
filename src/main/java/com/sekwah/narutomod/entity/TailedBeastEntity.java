@@ -1,8 +1,12 @@
 package com.sekwah.narutomod.entity;
 
 import com.sekwah.narutomod.entity.goal.BijuHoverGoal;
+import com.sekwah.narutomod.entity.goal.BijuMeleeGoal;
 import com.sekwah.narutomod.entity.goal.TailedBeastJutsuGoal;
 import com.sekwah.narutomod.sounds.NarutoSounds;
+import com.sekwah.narutomod.util.FinalChakraGeometry;
+import com.sekwah.narutomod.util.BijuSignaturePose;
+import com.sekwah.narutomod.util.BijuRigGeometry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -12,13 +16,13 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -28,6 +32,8 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.network.NetworkHooks;
 
 /**
@@ -62,8 +68,12 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
      */
     private static final EntityDataAccessor<Float> BIJUDAMA_CHARGE =
             SynchedEntityData.defineId(TailedBeastEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> BIJUDAMA_RECOIL =
+            SynchedEntityData.defineId(TailedBeastEntity.class, EntityDataSerializers.INT);
 
     private static final EntityDataAccessor<Integer> RAGE =
+            SynchedEntityData.defineId(TailedBeastEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> SIGNATURE =
             SynchedEntityData.defineId(TailedBeastEntity.class, EntityDataSerializers.INT);
 
     /** Health fractions at which the beast steps up a stage. */
@@ -74,9 +84,17 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
     private int roarCooldown = 60;
     /** Monotonic count of landed hits; never persisted, only compared within a fight. */
     private int hurtCount;
+    private final BijuChakraReserve chakra = new BijuChakraReserve(1);
+    private final BijuHeadEntity head = new BijuHeadEntity(this);
+    private final PartEntity<?>[] hitParts = {this.head};
+    private boolean naturalEncounter;
+    private boolean spawnAdmissionPending;
 
     public TailedBeastEntity(EntityType<TailedBeastEntity> entityType, Level level) {
         super(entityType, level);
+        this.setId(ENTITY_COUNTER.getAndAdd(this.hitParts.length + 1) + 1);
+        this.refreshDimensions();
+        this.refreshHeadHitbox();
         this.xpReward = 250;
         NinjaMobMovement.enableWaterWalking(this);
         // Nothing this size should be balking at a pond, and the two aquatic ones actively
@@ -91,6 +109,8 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
         this.entityData.define(VARIANT, (byte) 0);
         this.entityData.define(RAGE, 0);
         this.entityData.define(BIJUDAMA_CHARGE, 0f);
+        this.entityData.define(BIJUDAMA_RECOIL, 0);
+        this.entityData.define(SIGNATURE, 0);
     }
 
     public TailedBeastVariant getVariant() {
@@ -101,10 +121,45 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
         this.entityData.set(VARIANT, (byte) variant.ordinal());
         this.applyVariantAttributes(variant);
         this.refreshDimensions();
+        this.refreshHeadHitbox();
     }
 
     public int getRage() {
         return this.entityData.get(RAGE);
+    }
+
+    public boolean canUseChakra(int basisPoints) {
+        return this.chakra.canSpend(basisPoints);
+    }
+
+    public boolean reserveChakra(int basisPoints) {
+        return this.chakra.reserve(basisPoints);
+    }
+
+    public void finishChakra(boolean released) {
+        if (this.chakra.finish(released) && this.chakra.exhausted()) {
+            BossExhaustionFeedback.emit(this);
+        }
+    }
+
+    public boolean canHitWithSignature(LivingEntity target) {
+        return !(target instanceof TailedBeastEntity) && FinalChakraGeometry.enemy(this, target);
+    }
+
+    public void setSignaturePose(BijuSignaturePose pose, int tick, int carry) {
+        this.entityData.set(SIGNATURE, pose.pack(tick, carry));
+    }
+
+    public BijuSignaturePose signaturePose() {
+        return BijuSignaturePose.byPacked(this.entityData.get(SIGNATURE));
+    }
+
+    public int signatureAge() {
+        return this.entityData.get(SIGNATURE) & 255;
+    }
+
+    public int signatureCarry() {
+        return this.entityData.get(SIGNATURE) >>> 8 & 255;
     }
 
     private void applyVariantAttributes(TailedBeastVariant variant) {
@@ -129,10 +184,19 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
         this.entityData.set(BIJUDAMA_CHARGE, Math.max(0f, Math.min(1f, charge)));
     }
 
+    public int getBijudamaRecoil() {
+        return this.entityData.get(BIJUDAMA_RECOIL);
+    }
+
+    public void kickBijudama() {
+        this.entityData.set(BIJUDAMA_RECOIL, 8);
+    }
+
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         if (VARIANT.equals(key)) {
             this.refreshDimensions();
+            this.refreshHeadHitbox();
         }
         super.onSyncedDataUpdated(key);
     }
@@ -144,20 +208,64 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
     }
 
     @Override
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) {
+        if (this.head == null) return super.getStandingEyeHeight(pose, dimensions);
+        var shape = BijuRigGeometry.head(this.getVariant());
+        return (float) (shape.minY() + .56 * (shape.maxY() - shape.minY()));
+    }
+
+    @Override
+    public void setId(int id) {
+        super.setId(id);
+        if (this.head != null) this.head.setId(id + 1);
+    }
+
+    @Override
+    public boolean isMultipartEntity() {
+        return true;
+    }
+
+    @Override
+    public PartEntity<?>[] getParts() {
+        return this.hitParts;
+    }
+
+    @Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        return this.head == null ? super.getBoundingBoxForCulling() : this.getBoundingBox().minmax(this.head.getBoundingBox());
+    }
+
+    public BijuRigGeometry.Frame rigFrame(float partial, float bodyYaw, float headYaw) {
+        float recoil = Mth.clamp((this.getBijudamaRecoil() - partial) / 8, 0, 1);
+        float pitch = BijuRigGeometry.pitch(this.signaturePose(), this.signatureAge() + partial, recoil, this.getBijudamaCharge());
+        var stance = BijuRigGeometry.stance(this.signaturePose(), this.signatureAge(), this.signatureCarry(), partial);
+        return new BijuRigGeometry.Frame(this.getVariant(), bodyYaw, BijuRigGeometry.headYaw(bodyYaw, headYaw), pitch, stance);
+    }
+
+    public Vec3 bijuMouth() {
+        return this.position().add(this.rigFrame(0, this.yBodyRot, this.getYHeadRot()).mouth());
+    }
+
+    public void refreshHeadHitbox() {
+        if (this.head != null) {
+            this.head.place(this.rigFrame(0, this.yBodyRot, this.getYHeadRot()).headBounds(this.position()));
+        }
+    }
+
+    @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new TailedBeastJutsuGoal(this));
         this.goalSelector.addGoal(2, new BijuHoverGoal(this));
-        this.goalSelector.addGoal(3, new MeleeAttackGoal(this, 1.0D, true));
+        this.goalSelector.addGoal(3, new BijuMeleeGoal(this));
         this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.5D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 24.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
-        // Not each other, and not the ninja's summons: a beast has no quarrel with a toad.
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Monster.class,
-                10, true, false, target -> !(target instanceof TailedBeastEntity)));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+                target -> !naturalEncounter || BossSpawnProgression.rank(target)
+                        >= BossSpawnProgression.minimumRank(getVariant())));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -174,10 +282,15 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
     @Override
     public void tick() {
         super.tick();
+        if (!this.level().isClientSide && this.getBijudamaRecoil() > 0) {
+            this.entityData.set(BIJUDAMA_RECOIL, this.getBijudamaRecoil() - 1);
+        }
+        this.refreshHeadHitbox();
         if (this.level().isClientSide) {
             return;
         }
         NinjaMobMovement.tickWaterWalk(this);
+        this.chakra.tick(this.getTarget() != null && this.getTarget().isAlive());
         this.updateRage();
         if (--this.roarCooldown <= 0 && this.getTarget() != null) {
             this.roarCooldown = ROAR_INTERVAL + this.random.nextInt(120);
@@ -301,14 +414,22 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putByte("Variant", this.entityData.get(VARIANT));
+        tag.putString("VariantKey", this.getVariant().getName());
         tag.putInt("Rage", this.getRage());
+        this.chakra.save(tag);
+        tag.putBoolean("NaturalEncounter", this.naturalEncounter);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        this.setVariant(TailedBeastVariant.byId(tag.getByte("Variant")));
+        this.setVariant(TailedBeastVariant.byKey(tag.getString("VariantKey"), tag.getByte("Variant")));
         this.entityData.set(RAGE, tag.getInt("Rage"));
+        this.chakra.load(tag, this.getVariant().getTails());
+        this.naturalEncounter = tag.getBoolean("NaturalEncounter");
+        if (this.naturalEncounter && this.getVariant().isFlyer()) {
+            this.setNoGravity(false);
+        }
     }
 
     @Override
@@ -317,15 +438,40 @@ public class TailedBeastEntity extends PathfinderMob implements Enemy {
                                         MobSpawnType spawnType,
                                         SpawnGroupData spawnData,
                                         CompoundTag tag) {
+        if (BossSpawnProgression.isAmbient(spawnType)) {
+            this.setSpawnCancelled(true);
+            return spawnData;
+        }
+        this.naturalEncounter = false;
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnData, tag);
-        // Which of the eight this is gets decided here, for every way one can appear. Anything
-        // that wants a specific beast calls setVariant afterwards and tops the health up again.
-        this.setVariant(TailedBeastVariant.random(this.random));
-        this.setHealth(this.getMaxHealth());
-        this.setCustomName(net.minecraft.network.chat.Component.literal(this.getVariant().getDisplayName()));
-        this.setCustomNameVisible(true);
-        this.playSound(this.getVariant().getRoar(), 5.0f, 1.0f);
+        this.initializeVariant(TailedBeastVariant.random(this.random));
         return data;
+    }
+
+    public void initializeEncounter(TailedBeastVariant variant) {
+        this.naturalEncounter = true;
+        this.initializeVariant(variant);
+    }
+
+    private void initializeVariant(TailedBeastVariant variant) {
+        this.setVariant(variant);
+        this.chakra.reset(variant.getTails());
+        this.spawnAdmissionPending = this.naturalEncounter;
+        this.setHealth(this.getMaxHealth());
+        this.setCustomName(variant == TailedBeastVariant.KURAMA
+                ? net.minecraft.network.chat.Component.translatable("entity.narutomod.tailed_beast.kurama_memory")
+                : net.minecraft.network.chat.Component.literal(variant.getDisplayName()));
+        this.setCustomNameVisible(true);
+    }
+
+    public boolean isNaturalEncounter() {
+        return this.naturalEncounter;
+    }
+
+    public boolean takeSpawnAdmission() {
+        boolean pending = this.spawnAdmissionPending;
+        this.spawnAdmissionPending = false;
+        return pending;
     }
 
     @Override

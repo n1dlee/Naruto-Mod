@@ -1,0 +1,7 @@
+{
+  "parent": "narutomod:custom/claw",
+  "textures": {
+    "0": "narutomod:blocks/claw",
+    "particle": "narutomod:blocks/claw"
+  }
+}

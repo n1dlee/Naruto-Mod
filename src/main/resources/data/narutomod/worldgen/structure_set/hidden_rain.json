@@ -1,0 +1,9 @@
+{
+  "structures": [{"structure": "narutomod:hidden_rain", "weight": 1}],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4127583,
+    "spacing": 25,
+    "separation": 11
+  }
+}

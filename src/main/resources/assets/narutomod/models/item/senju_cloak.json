@@ -1,6 +1,9 @@
 {
-  "parent": "item/generated",
+  "parent": "narutomod:custom/anbu_field_cloak",
   "textures": {
-    "layer0": "narutomod:items/armor/senju_cloak"
+    "cloth": "narutomod:blocks/gear/senju_field_preview",
+    "cuff": "minecraft:block/black_wool",
+    "clasp": "minecraft:block/iron_block",
+    "particle": "minecraft:block/black_wool"
   }
 }

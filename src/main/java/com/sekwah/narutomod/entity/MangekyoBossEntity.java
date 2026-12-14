@@ -1,6 +1,8 @@
 package com.sekwah.narutomod.entity;
 
 import com.sekwah.narutomod.entity.goal.BossJutsuGoal;
+import com.sekwah.narutomod.events.FinalChakraEffects;
+import com.sekwah.narutomod.util.SusanooForm;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -39,10 +41,15 @@ import net.minecraftforge.network.NetworkHooks;
  * Killing one hands its Mangekyo to the killer — see PlayerEvents.onMangekyoBossKill.
  */
 public class MangekyoBossEntity extends PathfinderMob implements Enemy {
+    private BossJutsuGoal jutsuGoal;
 
     private static final EntityDataAccessor<Byte> VARIANT =
             SynchedEntityData.defineId(MangekyoBossEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Byte> SUSANOO_STAGE =
+            SynchedEntityData.defineId(MangekyoBossEntity.class, EntityDataSerializers.BYTE);
+    private static final EntityDataAccessor<Long> SUSANOO_RISE =
+            SynchedEntityData.defineId(MangekyoBossEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Byte> SUSANOO_INTEGRITY =
             SynchedEntityData.defineId(MangekyoBossEntity.class, EntityDataSerializers.BYTE);
     /**
      * Whether the boss is currently gathering a technique, and how heavy that technique is.
@@ -58,25 +65,18 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
     private static final EntityDataAccessor<Byte> CAST_POSE =
             SynchedEntityData.defineId(MangekyoBossEntity.class, EntityDataSerializers.BYTE);
 
-    private static final float MAX_CHAKRA = 400f;
-    /**
-     * Per tick. The old 0.6 paid for a cast every seven seconds or so, which combined with
-     * the goal's melee-range blind spot meant a boss you had actually closed with never
-     * cast at all.
-     *
-     * 0.9 rather than a flat 1.2: at 1.2 the reserve refilled faster than any cooldown ran
-     * down, so chakra stopped being a constraint and the expensive finishers — Kirin,
-     * Kotoamatsukami, Tsukuyomi — came out as freely as a fireball. Now the cheap techniques
-     * are still effectively unlimited and the expensive ones genuinely cost a pause.
-     */
-    private static final float CHAKRA_REGEN = 0.55f;
     /**
      * Shell integrity by stage. Matched to the player's own table so the same fight reads the
      * same from either side of it - what a Kage can break, a Kage-tier boss can also lose.
      */
-    private static final float[] SUSANOO_DURABILITY = {0f, 220f, 480f, 950f, 1800f};
     /** Three minutes without a shell after it breaks, same as the player pays. */
-    private static final int SUSANOO_LOCKOUT = 3 * 60 * 20;
+    private int susanooBrokenPhase = -1;
+    private int phaseGuardTicks;
+    private boolean signatureSpent;
+    private float paperWings;
+    private float lastPaperWings;
+    private long nextJutsuTick;
+    private final BossKuramaPressure kuramaPressure = new BossKuramaPressure();
 
     private float susanooDurability = 0f;
     private int susanooBrokenTicks = 0;
@@ -87,41 +87,42 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
 
     public void setSusanooDurability(float durability) {
         this.susanooDurability = Math.max(0f, durability);
+        this.syncShellIntegrity();
+    }
+
+    private void syncShellIntegrity() {
+        this.entityData.set(SUSANOO_INTEGRITY, (byte) Math.round(100
+                * net.minecraft.util.Mth.clamp(this.susanooDurability / Math.max(1f, this.getSusanooMaxDurability()), 0, 1)));
+    }
+
+    public float getSusanooVisualIntegrity() {
+        return this.entityData.get(SUSANOO_INTEGRITY) / 100f;
+    }
+
+    public int getSusanooStageAge() {
+        return (int) Math.max(0, Math.min(20, this.level().getGameTime() - this.entityData.get(SUSANOO_RISE)));
     }
 
     public float getSusanooMaxDurability() {
-        return SUSANOO_DURABILITY[Math.min(Math.max(this.getSusanooStage(), 0), SUSANOO_DURABILITY.length - 1)];
+        return SusanooForm.fromId(this.getSusanooStage()).integrity();
     }
 
-    /** True while the boss is locked out of raising a new shell. */
     public boolean isSusanooBroken() {
-        return this.susanooBrokenTicks > 0;
+        return !BossPhaseRules.shellCanRise(this.phase, this.susanooBrokenPhase, this.susanooBrokenTicks);
     }
 
     /** Drops the armour and starts the window the fight is actually decided in. */
     private void shatterSusanoo() {
         this.setSusanooStage(0);
-        this.susanooBrokenTicks = SUSANOO_LOCKOUT;
+        this.susanooBrokenTicks = BossPhaseRules.SHELL_BREAK_TICKS;
+        this.susanooBrokenPhase = this.phase;
     }
 
-    /** Feedback on the shell: pitch and spark count track how close it is to going. */
-    private void onSusanooStruck(boolean shattering) {
+    private void onSusanooStruck(DamageSource source, boolean shattering) {
         float max = Math.max(1f, this.getSusanooMaxDurability());
-        float integrity = this.susanooDurability / max;
-        this.level().playSound(null, this.blockPosition(),
-                shattering ? net.minecraft.sounds.SoundEvents.GLASS_BREAK
-                        : net.minecraft.sounds.SoundEvents.SHIELD_BLOCK,
-                net.minecraft.sounds.SoundSource.HOSTILE,
-                shattering ? 2.5f : 1.0f, shattering ? 0.5f : 0.5f + integrity * 0.5f);
-        if (this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            serverLevel.sendParticles(
-                    new net.minecraft.core.particles.DustParticleOptions(
-                            new org.joml.Vector3f(0.55f, 0.25f, 0.85f), shattering ? 2.2f : 1.4f),
-                    this.getX(), this.getY() + this.getBbHeight() * 0.5, this.getZ(),
-                    shattering ? 120 : (int) (8 + (1f - integrity) * 22),
-                    shattering ? 3.0 : 0.8, shattering ? 3.0 : 1.0, shattering ? 3.0 : 0.8,
-                    shattering ? 0.4 : 0.04);
-        }
+        var variant = this.getVariant();
+        int tint = FinalChakraEffects.rgb(variant.susanooRed(), variant.susanooGreen(), variant.susanooBlue());
+        FinalChakraEffects.shellImpact(this, source, this.getSusanooStage(), tint, this.susanooDurability / max, shattering);
     }
 
     /** How tall the Complete Body stands. Shared with every renderer that draws a final form. */
@@ -183,7 +184,12 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
      */
     private static final float[] PHASE_MAX_HEALTH = {1.0f, 1.2f, 1.5f, 2.0f, 3.0f};
 
-    private float chakra = MAX_CHAKRA;
+    private final BossChakraReserve chakra = new BossChakraReserve(chakraCapacity(MangekyoBossVariant.ITACHI),
+            BossChakraReserve.NINJA_CAST_FLOOR);
+    private boolean naturalEncounter;
+    private boolean spawnAdmissionPending;
+    private int highestAnnouncedStage;
+    private float suspendedShellFraction = 1f;
     private int phaseTicks = 0;
     private int phaseCooldown = 0;
     private int senjuHealsUsed = 0;
@@ -192,7 +198,7 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
 
     /** True while this wielder is standing as its thirteen-block final form. */
     public boolean isGiant() {
-        return this.getSusanooStage() >= 4 && this.getVariant().hasGiantForm();
+        return SusanooForm.perfect(this.getSusanooStage()) && this.getVariant().hasGiantForm();
     }
 
     /** Set once a player actually trades blows, so a fight in progress can't despawn. */
@@ -220,6 +226,8 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         super.defineSynchedData();
         this.entityData.define(VARIANT, (byte) 0);
         this.entityData.define(SUSANOO_STAGE, (byte) 0);
+        this.entityData.define(SUSANOO_RISE, 0L);
+        this.entityData.define(SUSANOO_INTEGRITY, (byte) 0);
         this.entityData.define(CAST_POSE, (byte) 0);
     }
 
@@ -249,7 +257,24 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         /** Fixed on someone - both hands out, reaching. */
         REACH,
         /** Gathered overhead, about to come down. */
-        GATHER
+        GATHER,
+        PAPER_WINGS
+    }
+
+    public boolean isFinalCombatPhase() {
+        return this.phase + 1 >= this.getVariant().phaseCount();
+    }
+
+    public boolean signatureSpent() {
+        return this.signatureSpent;
+    }
+
+    public void spendSignature() {
+        this.signatureSpent = true;
+    }
+
+    public float paperWingSpread(float partialTick) {
+        return net.minecraft.util.Mth.lerp(partialTick, this.lastPaperWings, this.paperWings);
     }
 
     /**
@@ -276,6 +301,11 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         return MangekyoBossVariant.byId(this.getVariantId());
     }
 
+    @Override
+    protected Component getTypeName() {
+        return Component.translatable(this.getVariant().translationKey());
+    }
+
     /**
      * Applies a wielder's identity: variant byte, their own health/damage/speed, and the
      * display name. Call right after creating the entity and before adding it to the level.
@@ -286,6 +316,7 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(variant.attackDamage());
         this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(variant.movementSpeed());
         this.setHealth(variant.maxHealth());
+        this.chakra.reset(chakraCapacity(variant));
         this.setCustomName(Component.translatable(variant.translationKey()));
         this.equipSignatureWeapon(variant);
     }
@@ -301,14 +332,34 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
     private void equipSignatureWeapon(MangekyoBossVariant variant) {
         var weapon = variant.weapon();
         if (weapon == null) {
-            // Hashirama, Nagato and Hinata fight empty-handed on purpose - see weapon().
             this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
                     net.minecraft.world.item.ItemStack.EMPTY);
             return;
         }
         this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
                 new net.minecraft.world.item.ItemStack(weapon.get()));
-        this.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, 0.10f);
+        this.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, signatureWeaponDropChance(variant));
+    }
+
+    private static float signatureWeaponDropChance(MangekyoBossVariant variant) {
+        return switch (variant) {
+            case HIDAN, SASUKE, TENTEN, TEMARI, KISAME, ZABUZA, NAGATO -> 0;
+            default -> .10f;
+        };
+    }
+
+    private void migrateSignatureWeapon() {
+        var held = this.getMainHandItem();
+        var variant = this.getVariant();
+        if (variant == MangekyoBossVariant.HIDAN && (held.isEmpty()
+                || held.is(com.sekwah.narutomod.item.NarutoItems.KABUTOWARI.get()))
+                || variant == MangekyoBossVariant.SASUKE && (held.isEmpty()
+                || held.is(com.sekwah.narutomod.item.NarutoItems.KUSANAGI.get()))
+                || variant == MangekyoBossVariant.NAGATO && held.isEmpty()) {
+            this.equipSignatureWeapon(variant);
+        } else if (variant.weapon() != null && held.is(variant.weapon().get())) {
+            this.setDropChance(net.minecraft.world.entity.EquipmentSlot.MAINHAND, signatureWeaponDropChance(variant));
+        }
     }
 
     public int getSusanooStage() {
@@ -322,10 +373,11 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
      *         minutes - summons replenished, healing reapplied, particles poured out.
      */
     public boolean setSusanooStage(int stage) {
-        int clamped = Math.min(Math.max(stage, 0), 4);
+        int clamped = this.getVariant().hasSusanoo() ? SusanooForm.limit(stage, this.getVariant() == MangekyoBossVariant.ITACHI).id()
+                : Math.min(Math.max(stage, 0), 4);
         // A shattered shell stays down for its full lockout; the boss cannot simply put
         // another one up on the next phase transition.
-        if (clamped > 0 && this.susanooBrokenTicks > 0) {
+        if (clamped > 0 && this.getVariant().hasSusanoo() && this.isSusanooBroken()) {
             return false;
         }
         int previousStage = this.getSusanooStage();
@@ -337,15 +389,16 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         // made "previous" mean "current", so raising the first shell computed a fraction of
         // 0/220 and every boss manifested a Susanoo with zero integrity - the defensive phase
         // existed on screen and absorbed nothing.
-        float previousMax = SUSANOO_DURABILITY[Math.min(Math.max(previousStage, 0),
-                SUSANOO_DURABILITY.length - 1)];
+        float previousMax = SusanooForm.fromId(previousStage).integrity();
         float fraction = previousStage <= 0 || previousMax <= 0f
                 ? 1f                                    // raising a shell: it starts whole
                 : this.susanooDurability / previousMax; // between shells: carry the damage
 
         this.entityData.set(SUSANOO_STAGE, (byte) clamped);
+        this.entityData.set(SUSANOO_RISE, this.level().getGameTime());
         this.susanooDurability = this.getSusanooMaxDurability()
                 * net.minecraft.util.Mth.clamp(fraction, 0f, 1f);
+        this.syncShellIntegrity();
         // Stage 4 is the only one that changes the entity's actual size, but refreshing
         // unconditionally keeps the box correct when a boss is restored from NBT mid-fight.
         this.refreshDimensions();
@@ -364,6 +417,10 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
     public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
         net.minecraft.world.entity.EntityDimensions base = super.getDimensions(pose);
         if (this.isGiant() && base.height > 0.01f) {
+            if (this.getVariant().hasSusanoo()) {
+                return net.minecraft.world.entity.EntityDimensions.scalable(
+                        com.sekwah.narutomod.util.GiantForm.SUSANOO_WIDTH, COMPLETE_BODY_HEIGHT);
+            }
             return base.scale(COMPLETE_BODY_HEIGHT / base.height);
         }
         return base;
@@ -387,23 +444,33 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         super.knockback(strength, x, z);
     }
 
-    public float getChakra() {
-        return this.chakra;
+    private static int chakraCapacity(MangekyoBossVariant variant) {
+        return 200 + 12 * BossSpawnProgression.minimumRank(variant);
     }
 
-    /** Spends chakra if the reserve covers it; returns false when the boss is drained. */
+    public boolean canUseChakra(float amount) {
+        return this.chakra.canSpend(amount);
+    }
+
+    public boolean isChakraExhausted() {
+        return this.chakra.exhausted();
+    }
+
     public boolean useChakra(float amount) {
-        if (this.chakra < amount) {
+        if (!this.chakra.spend(amount)) {
             return false;
         }
-        this.chakra -= amount;
+        if (isChakraExhausted()) {
+            BossExhaustionFeedback.emit(this);
+        }
         return true;
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new BossJutsuGoal(this));
+        this.jutsuGoal = new BossJutsuGoal(this);
+        this.goalSelector.addGoal(1, this.jutsuGoal);
         // Above the melee chase and holding the same MOVE flag, so it can genuinely pull the
         // boss back out to throwing distance instead of being overruled by it every tick.
         this.goalSelector.addGoal(2, new com.sekwah.narutomod.entity.goal.BossRepositionGoal(this));
@@ -414,7 +481,9 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.7D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+                target -> !naturalEncounter || BossSpawnProgression.rank(target)
+                        >= BossSpawnProgression.minimumRank(getVariant())));
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -431,6 +500,11 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
     public void tick() {
         super.tick();
         if (this.level().isClientSide) {
+            if (this.getVariant() == MangekyoBossVariant.KONAN) {
+                this.lastPaperWings = this.paperWings;
+                this.paperWings = net.minecraft.util.Mth.clamp(this.paperWings
+                        + (this.getCastPose() == CastPose.PAPER_WINGS ? .19f : -.12f), 0, 1);
+            }
             return;
         }
         NinjaMobMovement.tickWaterWalk(this);
@@ -439,15 +513,14 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         if (this.susanooBrokenTicks > 0) {
             this.susanooBrokenTicks--;
         }
-        if (this.chakra < MAX_CHAKRA) {
-            this.chakra = Math.min(MAX_CHAKRA, this.chakra + CHAKRA_REGEN);
-        }
+        if (this.phaseGuardTicks > 0) this.phaseGuardTicks--;
+        this.chakra.tick(isFighting());
         if (this.phaseTicks > 0) {
             this.phaseTicks--;
-            if (this.level() instanceof ServerLevel serverLevel && this.tickCount % 2 == 0) {
-                serverLevel.sendParticles(ParticleTypes.PORTAL,
-                        this.getX(), this.getY() + this.getBbHeight() * 0.5, this.getZ(),
-                        4, 0.3, 0.6, 0.3, 0.05);
+            if (this.phaseTicks == 0) {
+                this.kamuiSignal(com.sekwah.narutomod.util.KamuiPhaseWindow.Stage.SEALED);
+            } else if (this.phaseTicks % 4 == 0) {
+                this.kamuiSignal(com.sekwah.narutomod.util.KamuiPhaseWindow.Stage.PHASED);
             }
         }
         if (this.phaseCooldown > 0) {
@@ -465,6 +538,21 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         this.tickTransformation();
     }
 
+    private boolean isFighting() {
+        return this.getTarget() != null && this.getTarget().isAlive();
+    }
+
+    private void suspendChakraForm() {
+        if (this.getSusanooStage() == 0) {
+            return;
+        }
+        this.suspendedShellFraction = this.getSusanooDurability() / this.getSusanooMaxDurability();
+        this.setSusanooStage(0);
+        if (this.getVariant().hasKuramaCloak()) {
+            this.removeEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
+        }
+    }
+
     /**
      * The escalation ladder every transforming boss shares.
      *
@@ -475,11 +563,25 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
      * all stay in step instead of being reimplemented per character.
      */
     private void tickTransformation() {
+        if (this.getVariant().hasSusanoo()) {
+            this.tickSusanooTransformation();
+            return;
+        }
+        if (this.getVariant().hasKuramaCloak()) {
+            this.tickKuramaTransformation();
+            return;
+        }
         // The phase is what the fight has actually done to this wielder; the stage is the form
         // being shown. They are the same number except when there is no headroom for the
         // giant, where the phase runs ahead until the sky opens up.
         int stage = this.phase;
         int current = this.getSusanooStage();
+        boolean chakraForm = this.getVariant().hasSandCloak();
+        if (chakraForm && (!isFighting() || isChakraExhausted()
+                || current > 0 && this.tickCount % 20 == 0 && !useChakra(3 + 2 * current))) {
+            suspendChakraForm();
+            return;
+        }
         // Only the transition INTO the giant is gated on space. Once it is standing, walking
         // under a ledge must not fold it back down - that would flicker the hitbox every
         // few ticks and make the fight unreadable.
@@ -492,59 +594,127 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         // effects anyway, twenty times a second: Naruto and the puppeteers replenished their
         // summons, Kakuzu healed, and thirty particles a tick poured out of a boss that had
         // just lost its shell. It made losing the Susanoo a reward.
-        if (stage != current && this.setSusanooStage(stage)) {
+        int entryCost = 20 + 8 * stage;
+        boolean canChange = !chakraForm || stage < current || this.susanooBrokenTicks == 0 && stage > current
+                && canUseChakra(BossChakraReserve.NINJA_CAST_FLOOR + entryCost) && useChakra(entryCost);
+        if (stage != current && canChange && this.setSusanooStage(stage)) {
+            if (chakraForm && current == 0 && stage > 0) {
+                this.setSusanooDurability(this.getSusanooMaxDurability() * this.suspendedShellFraction);
+                this.suspendedShellFraction = 1f;
+            }
             if (stage > 0 && this.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                         this.getX(), this.getY() + this.getBbHeight() * 0.6, this.getZ(),
                         30, 0.6, 0.9, 0.6, 0.03);
             }
+        }
+        if (this.getSusanooStage() == stage && stage > this.highestAnnouncedStage
+                && (chakraForm || useChakra(entryCost))) {
+            this.highestAnnouncedStage = stage;
             this.onStageEntered(stage);
         }
 
-        if (this.isGiant() && this.tickCount % CRUSH_INTERVAL == 0) {
+        if (this.isGiant() && this.tickCount % CRUSH_INTERVAL == 0 && useChakra(4)) {
             crushUnderfoot();
         }
     }
 
-    /**
-     * Obito phasing out of a blow that had already landed.
-     *
-     * The scripted rotation could raise intangibility, but only on its own timer, which is
-     * the opposite of how the technique works: Obito is not periodically untouchable, he is
-     * untouchable exactly when you swing at him. Reacting to incoming damage instead of to a
-     * cooldown is the whole character, and it is what "using Kamui properly" means for him.
-     *
-     * Costs chakra, has its own cooldown and does not fire every time - otherwise he would
-     * simply be immortal rather than maddening.
-     */
+    private void tickKuramaTransformation() {
+        int current = this.getSusanooStage();
+        int next = this.kuramaPressure.tick(this.phase, current, this.isFighting(), this::hasRoomForCompleteBody);
+        if (current == next || !this.setSusanooStage(next)) return;
+        this.updateKuramaBuffs(next);
+        if (next > this.highestAnnouncedStage) {
+            this.highestAnnouncedStage = next;
+            this.onStageEntered(next);
+        }
+    }
+
+    private void updateKuramaBuffs(int stage) {
+        this.removeEffect(net.minecraft.world.effect.MobEffects.DAMAGE_BOOST);
+        this.removeEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
+        this.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED);
+        this.removeEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
+        if (stage > 0) {
+            this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 99999, (stage - 1) / 2, false, false));
+            this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 99999, stage - 1, false, false));
+            this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 99999, Math.min(stage - 1, 2), false, false));
+        }
+        if (stage >= 3) {
+            this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.REGENERATION, 99999, 1, false, false));
+        }
+    }
+
+    private void tickSusanooTransformation() {
+        var current = SusanooForm.fromId(this.getSusanooStage());
+        if (!isFighting() || isChakraExhausted() || current != SusanooForm.NONE && this.tickCount % 20 == 0
+                && !useChakra(3 + 2 * current.combatTier())) {
+            suspendChakraForm();
+            return;
+        }
+        var target = SusanooForm.forBossPhase(this.phase, this.getVariant() == MangekyoBossVariant.ITACHI);
+        if (current != target && (current == SusanooForm.NONE || this.getSusanooStageAge() >= 14)) {
+            advanceSusanoo(current, target);
+        }
+        if (this.getSusanooStage() == target.id() && this.phase > this.highestAnnouncedStage) {
+            this.highestAnnouncedStage = this.phase;
+            this.onStageEntered(this.phase);
+        }
+    }
+
+    private void advanceSusanoo(SusanooForm current, SusanooForm target) {
+        var next = current.stepToward(target);
+        if (next.ordinal() > current.ordinal()) {
+            if (this.isSusanooBroken() || next == SusanooForm.PERFECT && !hasRoomForCompleteBody()) return;
+            if (current == SusanooForm.NONE && this.susanooBrokenPhase >= 0) {
+                next = target.stepToward(SusanooForm.NONE);
+            }
+            int entry = next == target ? 20 + 8 * this.phase : current == SusanooForm.NONE ? 12 : 0;
+            if (entry > 0 && (!canUseChakra(BossChakraReserve.NINJA_CAST_FLOOR + entry) || !useChakra(entry))) return;
+        }
+        if (setSusanooStage(next.id()) && current == SusanooForm.NONE && next != SusanooForm.NONE) {
+            this.setSusanooDurability(this.getSusanooMaxDurability() * this.suspendedShellFraction);
+            this.suspendedShellFraction = 1;
+            this.susanooBrokenPhase = -1;
+        }
+    }
+
     private boolean absorbWithKamui(DamageSource source) {
-        // Obito always; Kakashi only once his own Mangekyo has opened at stage 3. He spent
-        // most of the war with a Sharingan he could not do this with, and the fight should
-        // change when that stops being true rather than starting there.
-        boolean canPhase = this.getVariant() == MangekyoBossVariant.OBITO
-                || (this.getVariant() == MangekyoBossVariant.KAKASHI && this.kamuiUnlocked);
-        if (!canPhase || source.isCreativePlayer()) {
+        if (this.getVariant() != MangekyoBossVariant.OBITO || source.isCreativePlayer()
+                || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || (source.getEntity() == null && !source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE))) {
             return false;
         }
-        if (this.phaseTicks > 0) {
-            return true; // already intangible; the whole flurry passes through
-        }
-        if (this.phaseCooldown > 0 || this.chakra < KAMUI_PHASE_COST
-                || this.random.nextFloat() > KAMUI_PHASE_CHANCE) {
+        return this.isKamuiPhased() || (this.random.nextFloat() <= KAMUI_PHASE_CHANCE && this.beginKamuiPhase());
+    }
+
+    public boolean isKamuiPhased() {
+        return this.phaseTicks > 0 && this.getVariant() == MangekyoBossVariant.OBITO;
+    }
+
+    public boolean beginKamuiPhase() {
+        if (!(this.level() instanceof ServerLevel level) || this.getVariant() != MangekyoBossVariant.OBITO
+                || this.phaseCooldown > 0 || this.phaseTicks > 0 || !this.useChakra(KAMUI_PHASE_COST)) {
             return false;
         }
-        this.chakra -= KAMUI_PHASE_COST;
         this.phaseTicks = KAMUI_PHASE_TICKS;
         this.phaseCooldown = KAMUI_PHASE_COOLDOWN;
-        if (this.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.PORTAL,
-                    this.getX(), this.getY() + this.getBbHeight() * 0.5, this.getZ(),
-                    40, 0.4, 0.8, 0.4, 0.4);
-            serverLevel.playSound(null, this.blockPosition(),
-                    net.minecraft.sounds.SoundEvents.SHULKER_TELEPORT,
-                    net.minecraft.sounds.SoundSource.HOSTILE, 1.2f, 0.7f);
-        }
+        this.kamuiSignal(com.sekwah.narutomod.util.KamuiPhaseWindow.Stage.PHASED);
+        level.playSound(null, this.blockPosition(), com.sekwah.narutomod.sounds.NarutoSounds.KAMUI_FOLD.get(),
+                net.minecraft.sounds.SoundSource.HOSTILE, 0.78f, 0.89f);
         return true;
+    }
+
+    private void kamuiSignal(com.sekwah.narutomod.util.KamuiPhaseWindow.Stage stage) {
+        if (this.level() instanceof ServerLevel level) {
+            var packet = new com.sekwah.narutomod.network.s2c.KamuiPhasePacket(level.dimension().location(),
+                    this.getId(), stage, KAMUI_PHASE_TICKS - this.phaseTicks, this.position(), net.minecraft.world.phys.Vec3.ZERO);
+            com.sekwah.narutomod.network.PacketHandler.sendNear(packet, level, this.position(), 40);
+        }
     }
 
     /**
@@ -557,7 +727,7 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
             return;
         }
         float fraction = this.getHealth() / this.getMaxHealth();
-        if (fraction > SENJU_HEAL_THRESHOLDS[this.senjuHealsUsed]) {
+        if (fraction > SENJU_HEAL_THRESHOLDS[this.senjuHealsUsed] || !this.useChakra(55)) {
             return;
         }
         this.senjuHealsUsed++;
@@ -574,8 +744,10 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         }
     }
 
-    /** Enough clear sky for a thirteen-block avatar to stand up in. */
     private boolean hasRoomForCompleteBody() {
+        if (this.getVariant().hasSusanoo()) {
+            return com.sekwah.narutomod.util.GiantForm.canRaiseSusanoo(this);
+        }
         net.minecraft.core.BlockPos base = this.blockPosition();
         for (int dy = 2; dy <= COMPLETE_BODY_HEADROOM; dy++) {
             if (!this.level().getBlockState(base.above(dy)).isAir()) {
@@ -643,9 +815,11 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         // each time the fight turns. Deliberately mild - it is the floor under the signature
         // escalation below, not a replacement for it. Transient rather than an attribute edit
         // so a relog cannot stack two copies.
-        this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 99999, (stage - 1) / 2, false, false));
-        if (!variant.hasSusanoo()) {
+        if (!variant.hasKuramaCloak()) {
+            this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 99999, (stage - 1) / 2, false, false));
+        }
+        if (!variant.hasSusanoo() && !variant.hasKuramaCloak()) {
             // Susanoo carriers already have the damage sponge; giving them this on top would
             // double-count the same idea.
             this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
@@ -667,30 +841,10 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
     private void applySignatureEscalation(MangekyoBossVariant variant, int stage) {
         int amplifier = stage - 1;
         switch (variant) {
-            case NARUTO -> {
-                // The fox lends chakra, and it shows.
-                this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 99999, amplifier, false, false));
-                if (stage >= 3) {
-                    this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.REGENERATION, 99999, 1, false, false));
-                }
-                this.summonShadowClones(stage + 1);
-            }
+            case NARUTO -> this.summonShadowClones(stage + 1);
             // Sage Mode: senjutsu makes every strike land like a tree falling.
             case HASHIRAMA -> this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                     net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 99999, amplifier, false, false));
-            // Nagato cycles the Paths: Preta soaks, then Asura hits, then Deva pushes.
-            case NAGATO -> {
-                if (stage >= 2) {
-                    this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.DAMAGE_BOOST, 99999, amplifier - 1, false, false));
-                }
-                if (stage >= 3) {
-                    this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.REGENERATION, 99999, 0, false, false));
-                }
-            }
             // Kakashi opens the Mangekyo late, and from then on he phases like Obito.
             case KAKASHI -> {
                 if (stage >= 3) {
@@ -797,6 +951,7 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         boolean sand = variant.hasSandCloak();
         String key = kurama ? "mangekyo.boss.kuramaavatar"
                 : sand ? "mangekyo.boss.shukaku"
+                : variant == MangekyoBossVariant.ITACHI ? "mangekyo.boss.armoredsusanoo"
                 : variant.hasSusanoo() ? "mangekyo.boss.completebody"
                 : "mangekyo.boss.finalform";
         serverLevel.playSound(null, this.blockPosition(),
@@ -828,12 +983,7 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         }
         // Hard ceiling: a jinchuriki who has escalated three times must not leave a standing
         // army behind, and the clone entity has no cap of its own.
-        long existing = serverLevel.getEntities(
-                        com.sekwah.narutomod.entity.NarutoEntities.SHADOW_CLONE.get(),
-                        clone -> clone.getOwnerUUID().map(this.getUUID()::equals).orElse(false))
-                .size();
-        int room = (int) Math.max(0, MAX_BOSS_CLONES - existing);
-        int spawning = Math.min(count, room);
+        int spawning = Math.min(count, this.shadowCloneRoom(serverLevel));
 
         for (int i = 0; i < spawning; i++) {
             double angle = (Math.PI * 2 * i) / Math.max(1, spawning) + this.random.nextDouble();
@@ -859,6 +1009,16 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         }
     }
 
+    public boolean hasShadowCloneRoom() {
+        return this.level() instanceof ServerLevel world && this.shadowCloneRoom(world) > 0;
+    }
+
+    private int shadowCloneRoom(ServerLevel world) {
+        int existing = world.getEntities(NarutoEntities.SHADOW_CLONE.get(),
+                clone -> clone.isAlive() && clone.getOwnerUUID().map(this.getUUID()::equals).orElse(false)).size();
+        return Math.max(0, MAX_BOSS_CLONES - existing);
+    }
+
     /** Standing limit on a puppeteer's collection, for the same reason clones have one. */
     private static final int MAX_BOSS_PUPPETS = 7;
 
@@ -873,12 +1033,7 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
         }
-        long existing = serverLevel.getEntities(
-                        com.sekwah.narutomod.entity.NarutoEntities.PUPPET.get(),
-                        puppet -> puppet.getOwnerUUID().map(this.getUUID()::equals).orElse(false))
-                .size();
-        int room = (int) Math.max(0, MAX_BOSS_PUPPETS - existing);
-        int spawning = Math.min(variant.summonCount(), room);
+        int spawning = Math.min(variant.summonCount(), this.puppetRoom(serverLevel));
 
         for (int i = 0; i < spawning; i++) {
             double angle = (Math.PI * 2 * i) / Math.max(1, spawning) + this.random.nextDouble();
@@ -903,6 +1058,16 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         }
     }
 
+    public boolean hasPuppetRoom() {
+        return this.level() instanceof ServerLevel world && this.puppetRoom(world) > 0;
+    }
+
+    private int puppetRoom(ServerLevel world) {
+        int existing = world.getEntities(NarutoEntities.PUPPET.get(),
+                puppet -> puppet.isAlive() && puppet.getOwnerUUID().map(this.getUUID()::equals).orElse(false)).size();
+        return Math.max(0, MAX_BOSS_PUPPETS - existing);
+    }
+
     /**
      * Picks which wielder this is and announces the sighting. Runs for natural spawns, so
      * the boss now arrives through the ordinary mob-spawning pipeline (rare weight in the
@@ -916,14 +1081,33 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
             net.minecraft.world.entity.MobSpawnType reason,
             @javax.annotation.Nullable net.minecraft.world.entity.SpawnGroupData data,
             @javax.annotation.Nullable CompoundTag tag) {
-        MangekyoBossVariant variant = MangekyoBossVariant.weightedRandom(level.getRandom());
+        this.naturalEncounter = BossSpawnProgression.isAmbient(reason);
+        var variantRoll = this.naturalEncounter
+                ? BossSpawnProgression.rollNinja(level.getRandom(), BossSpawnProgression.nearbyRank(
+                        level, this.blockPosition(), BossSpawnProgression.FIRST_NINJA_RANK))
+                : java.util.Optional.of(MangekyoBossVariant.weightedRandom(level.getRandom()));
+        if (variantRoll.isEmpty()) {
+            this.setSpawnCancelled(true);
+            return data;
+        }
+        MangekyoBossVariant variant = variantRoll.get();
         this.applyVariant(variant);
-        this.announceSighting(variant);
+        this.spawnAdmissionPending = this.naturalEncounter;
         return super.finalizeSpawn(level, difficulty, reason, data, tag);
     }
 
+    public boolean takeSpawnAdmission() {
+        boolean pending = this.spawnAdmissionPending;
+        this.spawnAdmissionPending = false;
+        return pending;
+    }
+
+    public boolean isNaturalEncounter() {
+        return this.naturalEncounter;
+    }
+
     /** Everyone nearby should know an S-rank just walked into the region. */
-    private void announceSighting(MangekyoBossVariant variant) {
+    public void announceSighting(MangekyoBossVariant variant) {
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -946,28 +1130,27 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (this.isPhaseChanging() && this.isFightDamage(source)) {
+            return false;
+        }
         if (source.getEntity() instanceof Player) {
             this.engagedByPlayer = true;
         }
         if (this.absorbWithKamui(source)) {
             return false;
         }
-        // The Susanoo is a shell with its own integrity, exactly as it is for a player: the
-        // blow is spent on the armour and the wielder underneath is untouched until it breaks.
-        // It used to be a flat percentage off every hit, which meant the shell could never be
-        // destroyed - there was nothing to destroy, only a discount.
         int stage = this.getSusanooStage();
         if (stage > 0 && this.getVariant().hasSusanoo() && !source.isCreativePlayer()) {
             float durability = this.getSusanooDurability();
             if (durability > 0f) {
                 if (amount < durability) {
                     this.setSusanooDurability(durability - amount);
-                    this.onSusanooStruck(false);
+                    this.onSusanooStruck(source, false);
                     return false;
                 }
                 this.setSusanooDurability(0f);
+                this.onSusanooStruck(source, true);
                 this.shatterSusanoo();
-                this.onSusanooStruck(true);
                 amount -= durability;
                 if (amount <= 0f) {
                     return false;
@@ -977,41 +1160,44 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         if (this.blockedBySand(source, stage)) {
             return false;
         }
-        /*
-         * A blow that would end the fight ends a phase instead, while there is a phase left.
-         *
-         * Checked before super.hurt rather than after: once health reaches zero LivingEntity
-         * has already run die(), and bringing something back from that is a mess of half-set
-         * state. Absorbing the hit here means the last swing of a phase deals no damage - it
-         * knocks the wielder down, and they get back up bigger, which is what it should look
-         * like anyway.
-         */
-        if (amount >= this.getHealth() && this.canAdvancePhase(source)) {
-            this.advancePhase();
-            return true;
-        }
         return super.hurt(source, amount);
     }
 
-    /** Phases are for a real fight, not for falling in lava or being /killed. */
-    /**
-     * A phase is something a FIGHT takes off a boss, not something the terrain does.
-     *
-     * Only bypass damage was excluded, so lava, a fall, drowning, or Hidan's own ritual
-     * self-harm each refilled a health bar. A boss could be healed by standing in fire, and
-     * Hidan could stall indefinitely by stabbing himself. The transition now requires a living
-     * attacker who is not the boss itself.
-     */
-    private boolean canAdvancePhase(DamageSource source) {
-        // Bounded by this wielder's own phase count, not by the length of the shared table.
-        if (this.phase >= Math.min(this.getVariant().phaseCount(), PHASE_MAX_HEALTH.length) - 1
-                || !this.getVariant().transforms()
-                || source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
-                || this.level().isClientSide) {
-            return false;
+    public boolean isPhaseChanging() {
+        return this.phaseGuardTicks > 0;
+    }
+
+    @Override
+    public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
+        return !this.isPhaseChanging() && super.doHurtTarget(target);
+    }
+
+    public boolean canStartJutsu() {
+        return !this.isPhaseChanging() && this.level().getGameTime() >= this.nextJutsuTick;
+    }
+
+    public void interruptTelegraph(int silence) {
+        if (!this.isPhaseChanging() && this.jutsuGoal != null) {
+            this.jutsuGoal.cancelPendingCast();
+            this.deferJutsu(silence);
         }
-        net.minecraft.world.entity.Entity attacker = source.getEntity();
-        return attacker instanceof net.minecraft.world.entity.LivingEntity && attacker != this;
+    }
+
+    public void deferJutsu(int ticks) {
+        this.nextJutsuTick = Math.max(this.nextJutsuTick, this.level().getGameTime() + ticks);
+    }
+
+    public boolean handlePhaseDamage(DamageSource source, float damage) {
+        if (this.level().isClientSide || !this.isFightDamage(source)) return false;
+        if (this.isPhaseChanging()) return true;
+        if (!BossPhaseRules.advances(this.phase, this.getVariant().phaseCount(), this.getHealth(), damage, true)) return false;
+        this.advancePhase();
+        return true;
+    }
+
+    private boolean isFightDamage(DamageSource source) {
+        return !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker && attacker != this;
     }
 
     /**
@@ -1022,6 +1208,11 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
      */
     private void advancePhase() {
         this.phase++;
+        this.phaseGuardTicks = BossPhaseRules.TRANSITION_TICKS;
+        this.deferJutsu(BossPhaseRules.TRANSITION_TICKS + BossCastRhythm.MIN_RECOVERY_TICKS);
+        this.getNavigation().stop();
+        com.sekwah.narutomod.events.SusanooCombat.cancel(this);
+        com.sekwah.narutomod.events.YasakaVolleyEvents.cancel(this);
         this.applyPhaseHealth();
 
         if (this.level() instanceof ServerLevel serverLevel) {
@@ -1034,7 +1225,6 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         }
         // Brief mercy window so the phase change is readable instead of being eaten by the
         // same combo that ended the last one.
-        this.invulnerableTime = 20;
     }
 
     /** Sets the pool for the current phase and fills it. */
@@ -1068,7 +1258,7 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
             return false;
         }
         float chance = SAND_SHIELD_CHANCE[Math.min(stage, SAND_SHIELD_CHANCE.length - 1)];
-        if (this.random.nextFloat() >= chance) {
+        if (this.random.nextFloat() >= chance || !this.useChakra(8 + 2 * stage)) {
             return false;
         }
         if (this.level() instanceof ServerLevel serverLevel) {
@@ -1085,14 +1275,6 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
             new net.minecraft.core.particles.DustParticleOptions(
                     new org.joml.Vector3f(0.85F, 0.75F, 0.45F), 1.2F);
 
-    /**
-     * Despawns like any other monster until a player actually engages it.
-     *
-     * These used to be flagged persistent forever, which quietly broke spawning: a boss the
-     * player never found would sit in the world permanently, and once a couple had piled up
-     * they filled the spawn cap and no further boss ever appeared. Letting unengaged ones
-     * despawn keeps the rotation alive; once you've hit it, it stays and the fight is real.
-     */
     @Override
     public boolean removeWhenFarAway(double distanceToClosestPlayer) {
         return !this.engagedByPlayer;
@@ -1104,7 +1286,11 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         tag.putByte("Variant", this.getVariantId());
         tag.putByte("SusanooStage", (byte) this.getSusanooStage());
         tag.putInt("Phase", this.phase);
-        tag.putFloat("BossChakra", this.chakra);
+        this.chakra.save(tag);
+        if (this.getVariant().hasKuramaCloak()) this.kuramaPressure.save(tag);
+        tag.putBoolean("NaturalEncounter", this.naturalEncounter);
+        tag.putInt("HighestAnnouncedStage", this.highestAnnouncedStage);
+        tag.putFloat("SuspendedShellFraction", this.suspendedShellFraction);
         tag.putInt("SenjuHealsUsed", this.senjuHealsUsed);
         tag.putBoolean("KamuiUnlocked", this.kamuiUnlocked);
         tag.putBoolean("EngagedByPlayer", this.engagedByPlayer);
@@ -1113,31 +1299,50 @@ public class MangekyoBossEntity extends PathfinderMob implements Enemy {
         // player had been winning was quietly reset by a chunk boundary.
         tag.putFloat("SusanooDurability", this.susanooDurability);
         tag.putInt("SusanooBrokenTicks", this.susanooBrokenTicks);
+        tag.putInt("SusanooBrokenPhase", this.susanooBrokenPhase);
+        tag.putInt("BossPhaseGuard", this.phaseGuardTicks);
+        tag.putBoolean("SignatureSpent", this.signatureSpent);
+        tag.putLong("BossNextJutsuTick", this.nextJutsuTick);
         tag.putInt("PhaseCooldown", this.phaseCooldown);
-        tag.putInt("PhaseTicks", this.phaseTicks);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.entityData.set(VARIANT, tag.getByte("Variant"));
+        this.migrateSignatureWeapon();
         this.setSusanooStage(tag.getByte("SusanooStage"));
         // Falls back to the stage for bosses saved before phases existed, so a fight already
         // in progress in an old world does not restart from a full first bar.
-        this.phase = tag.contains("Phase") ? tag.getInt("Phase") : tag.getByte("SusanooStage");
-        this.chakra = tag.contains("BossChakra") ? tag.getFloat("BossChakra") : MAX_CHAKRA;
+        int savedPhase = tag.contains("Phase") ? tag.getInt("Phase") : tag.getByte("SusanooStage");
+        this.phase = net.minecraft.util.Mth.clamp(savedPhase, 0, this.getVariant().phaseCount() - 1);
+        this.chakra.reset(chakraCapacity(this.getVariant()));
+        this.chakra.load(tag);
+        if (this.getVariant().hasKuramaCloak()) this.kuramaPressure.load(tag);
+        this.naturalEncounter = tag.getBoolean("NaturalEncounter");
+        this.highestAnnouncedStage = tag.contains("HighestAnnouncedStage")
+                ? tag.getInt("HighestAnnouncedStage") : Math.min(this.phase, 4);
+        this.suspendedShellFraction = tag.contains("SuspendedShellFraction")
+                ? net.minecraft.util.Mth.clamp(tag.getFloat("SuspendedShellFraction"), 0f, 1f) : 1f;
         // Persisted so relogging mid-fight cannot hand Hashirama his heals back.
         this.senjuHealsUsed = tag.getInt("SenjuHealsUsed");
         this.kamuiUnlocked = tag.getBoolean("KamuiUnlocked");
         this.engagedByPlayer = tag.getBoolean("EngagedByPlayer");
-        this.susanooBrokenTicks = tag.getInt("SusanooBrokenTicks");
+        this.susanooBrokenTicks = net.minecraft.util.Mth.clamp(tag.getInt("SusanooBrokenTicks"), 0, BossPhaseRules.SHELL_BREAK_TICKS);
+        this.susanooBrokenPhase = tag.contains("SusanooBrokenPhase")
+                ? net.minecraft.util.Mth.clamp(tag.getInt("SusanooBrokenPhase"), -1, this.phase) : -1;
+        this.phaseGuardTicks = net.minecraft.util.Mth.clamp(tag.getInt("BossPhaseGuard"), 0, BossPhaseRules.TRANSITION_TICKS);
+        this.signatureSpent = tag.getBoolean("SignatureSpent");
+        this.nextJutsuTick = Math.min(tag.getLong("BossNextJutsuTick"), this.level().getGameTime() + 600);
         this.phaseCooldown = tag.getInt("PhaseCooldown");
-        this.phaseTicks = tag.getInt("PhaseTicks");
         // Read AFTER setSusanooStage above, which recomputes durability from the stage change
         // and would otherwise overwrite the saved value with a full shell.
-        this.susanooDurability = tag.contains("SusanooDurability")
-                ? tag.getFloat("SusanooDurability")
-                : this.getSusanooMaxDurability();
+        this.susanooDurability = this.getSusanooMaxDurability();
+        if (tag.contains("SusanooDurability")) {
+            int savedMaximum = SusanooForm.fromId(tag.getByte("SusanooStage")).integrity();
+            this.susanooDurability *= net.minecraft.util.Mth.clamp(tag.getFloat("SusanooDurability") / Math.max(1, savedMaximum), 0, 1);
+        }
+        this.syncShellIntegrity();
     }
 
     @Override

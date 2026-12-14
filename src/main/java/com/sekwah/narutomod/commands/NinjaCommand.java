@@ -11,6 +11,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.sekwah.narutomod.capabilities.INinjaData;
 import com.sekwah.narutomod.capabilities.NinjaCapabilityHandler;
+import com.sekwah.narutomod.world.BijuEncounterDirector;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -27,6 +28,7 @@ public class NinjaCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> ninja = Commands.literal("ninja")
                 .requires(source -> source.hasPermission(2));
+        ninja.then(BossSummonCommand.create());
 
         ninja.then(Commands.literal("get")
                 .executes(ctx -> runForSelf(ctx.getSource(), data -> sendStats(ctx.getSource(), ctx.getSource().getPlayer(), data)))
@@ -144,6 +146,7 @@ public class NinjaCommand {
                                                 data -> data.setIsNinja(BoolArgumentType.getBool(ctx, "enabled"))))))));
 
         ninja.then(Commands.literal("add")
+                .then(TrainingLoadoutCommand.add())
                 .then(Commands.literal("chakra")
                         .then(Commands.argument("target", EntityArgument.player())
                                 .then(Commands.argument("amount", FloatArgumentType.floatArg())
@@ -159,8 +162,8 @@ public class NinjaCommand {
                                 .then(Commands.argument("amount", FloatArgumentType.floatArg(0))
                                         .executes(ctx -> mutateTarget(ctx, "chakra XP",
                                                 data -> data.addChakraXp(FloatArgumentType.getFloat(ctx, "amount"))))))));
+        ninja.then(Commands.literal("remove").then(TrainingLoadoutCommand.remove()));
 
-        // --- Nature Release management ---
         // Grants bypass the rank slot cap on purpose: this is the operator override, and
         // being told "no free slot" by your own debug command would be useless.
         ninja.then(Commands.literal("element")
@@ -226,6 +229,12 @@ public class NinjaCommand {
         ninja.then(Commands.literal("reset")
                 .then(Commands.argument("target", EntityArgument.player())
                         .executes(ctx -> mutateTarget(ctx, "ninja data", INinjaData::resetProgression))));
+
+        ninja.then(Commands.literal("encounters").then(Commands.literal("status").executes(ctx -> {
+            var source = ctx.getSource();
+            source.sendSuccess(() -> BijuEncounterDirector.status(source.getLevel()), false);
+            return Command.SINGLE_SUCCESS;
+        })));
 
         dispatcher.register(ninja);
     }

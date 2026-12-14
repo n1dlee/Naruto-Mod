@@ -1,0 +1,17 @@
+{
+  "parent": "item/handheld",
+  "textures": {"fabric":"narutomod:konohaarmor","particle":"#fabric"},
+  "elements": [
+    {"from":[1.45,6.2136,4.5133],"to":[7.6692,8.5955,11.4867],"faces":{"down":{"texture":"#fabric","uv":[2,6,3,7]},"up":{"texture":"#fabric","uv":[1,6,2,7]},"west":{"texture":"#fabric","uv":[0,7,1,7.5]},"north":{"texture":"#fabric","uv":[1,7,2,7.5]},"east":{"texture":"#fabric","uv":[2,7,3,7.5]},"south":{"texture":"#fabric","uv":[3,7,4,7.5]}}},
+    {"from":[1.847,7.4045,5.466],"to":[7.2722,9.654,10.9442],"faces":{"down":{"texture":"#fabric","uv":[2,5.5,3,6.5]},"up":{"texture":"#fabric","uv":[1,5.5,2,6.5]},"west":{"texture":"#fabric","uv":[0,6.5,1,7.5]},"north":{"texture":"#fabric","uv":[1,6.5,2,7.5]},"east":{"texture":"#fabric","uv":[2,6.5,3,7.5]},"south":{"texture":"#fabric","uv":[3,6.5,4,7.5]}}},
+    {"from":[2.3895,8.5955,4.7647],"to":[6.7297,9.7864,5.7307],"faces":{"down":{"texture":"#fabric","uv":[1.25,6.25,2.25,6.5]},"up":{"texture":"#fabric","uv":[0.25,6.25,1.25,6.5]},"west":{"texture":"#fabric","uv":[0,6.5,0.25,7]},"north":{"texture":"#fabric","uv":[0.25,6.5,1.25,7]},"east":{"texture":"#fabric","uv":[1.25,6.5,1.5,7]},"south":{"texture":"#fabric","uv":[1.5,6.5,2.5,7]}}},
+    {"from":[8.3308,6.2136,4.5133],"to":[14.55,8.5955,11.4867],"faces":{"down":{"texture":"#fabric","uv":[3,6,2,7]},"up":{"texture":"#fabric","uv":[2,6,1,7]},"west":{"texture":"#fabric","uv":[1,7,0,7.5]},"north":{"texture":"#fabric","uv":[2,7,1,7.5]},"east":{"texture":"#fabric","uv":[3,7,2,7.5]},"south":{"texture":"#fabric","uv":[4,7,3,7.5]}}},
+    {"from":[8.7278,7.4045,5.466],"to":[14.153,9.654,10.9442],"faces":{"down":{"texture":"#fabric","uv":[3,5.5,2,6.5]},"up":{"texture":"#fabric","uv":[2,5.5,1,6.5]},"west":{"texture":"#fabric","uv":[1,6.5,0,7.5]},"north":{"texture":"#fabric","uv":[2,6.5,1,7.5]},"east":{"texture":"#fabric","uv":[3,6.5,2,7.5]},"south":{"texture":"#fabric","uv":[4,6.5,3,7.5]}}},
+    {"from":[9.2703,8.5955,4.7647],"to":[13.6105,9.7864,5.7307],"faces":{"down":{"texture":"#fabric","uv":[2.25,6.25,1.25,6.5]},"up":{"texture":"#fabric","uv":[1.25,6.25,0.25,6.5]},"west":{"texture":"#fabric","uv":[0.25,6.5,0,7]},"north":{"texture":"#fabric","uv":[1.25,6.5,0.25,7]},"east":{"texture":"#fabric","uv":[1.5,6.5,1.25,7]},"south":{"texture":"#fabric","uv":[2.5,6.5,1.5,7]}}}
+  ],
+  "display": {
+    "gui": {"rotation":[19,34,0],"scale":[0.97,0.97,0.97]},
+    "ground": {"rotation":[72,12,0],"translation":[0,2.5,0],"scale":[0.65,0.65,0.65]},
+    "fixed": {"scale":[0.9,0.9,0.9]}
+  }
+}

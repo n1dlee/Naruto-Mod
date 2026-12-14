@@ -1,9 +1,16 @@
 package com.sekwah.narutomod.datagen;
 
+import com.sekwah.narutomod.NarutoMod;
+import com.sekwah.narutomod.item.armor.NarutoOutfitItems.Family;
 import net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister;
+import net.minecraft.client.renderer.texture.atlas.sources.SingleFile;
 import net.minecraft.data.PackOutput;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.data.ExistingFileHelper;
 import net.minecraftforge.common.data.SpriteSourceProvider;
+
+import java.util.List;
+import java.util.Optional;
 
 public class NarutoSpriteSourceGen extends SpriteSourceProvider {
     public NarutoSpriteSourceGen(PackOutput output, ExistingFileHelper fileHelper, String modid) {
@@ -16,11 +23,21 @@ public class NarutoSpriteSourceGen extends SpriteSourceProvider {
         // else a model references renders as the missing-texture magenta. "blocks" itself
         // was never listed, which is why the imported 3D weapon/scroll models came out
         // purple until it was added.
-        this.atlas(BLOCKS_ATLAS)
+        var blocks = this.atlas(BLOCKS_ATLAS)
                 .addSource(addFolder("blocks"))
                 .addSource(addFolder("blocks/weapons"))
                 .addSource(addFolder("blocks/deco"))
                 .addSource(addFolder("items"));
+        for (Family family : Family.values()) {
+            blocks.addSource(single(family.texture()));
+        }
+        for (String texture : List.of("robe_mizukage", "robe_raikage", "robe_tsuchikage", "mask_obito3", "robe_hood")) {
+            blocks.addSource(single(texture));
+        }
+    }
+
+    private static SingleFile single(String texture) {
+        return new SingleFile(new ResourceLocation(NarutoMod.MOD_ID, texture), Optional.empty());
     }
 
     private DirectoryLister addFolder(String folderName) {

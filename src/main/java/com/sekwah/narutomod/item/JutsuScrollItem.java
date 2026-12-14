@@ -63,7 +63,8 @@ public class JutsuScrollItem extends Item {
                 return;
             }
             Ability ability = this.getAbility();
-            if (ability != null && ability.element() != null && !ninjaData.isElementUnlocked(ability.element())) {
+            if (ability == null || !ability.playerUsable()) return;
+            if (ability.element() != null && !ninjaData.isElementUnlocked(ability.element())) {
                 player.displayClientMessage(Component.translatable("jutsu_scroll.fail.element",
                         Component.translatable("element.narutomod." + ability.element()).withStyle(ChatFormatting.YELLOW))
                         .withStyle(ChatFormatting.RED), true);

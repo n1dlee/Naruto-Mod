@@ -1,0 +1,7 @@
+{
+  "parent": "narutomod:custom/kage_hat_display",
+  "textures": {
+    "panel": "narutomod:robe_raikage",
+    "seal": "narutomod:robe_raikage"
+  }
+}
