@@ -1,0 +1,10 @@
+{
+  "type": "narutomod:landmark",
+  "biomes": "#narutomod:has_structure/hidden_leaf_market",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {},
+  "template": "narutomod:landmarks/hidden_leaf_market",
+  "deck": 7,
+  "site": "plain"
+}

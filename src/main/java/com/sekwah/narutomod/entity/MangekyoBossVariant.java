@@ -21,24 +21,21 @@ import net.minecraft.resources.ResourceLocation;
  */
 public enum MangekyoBossVariant {
 
-    // --- Uchiha: defeating one upgrades a Mangekyo to Eternal ---
+    // Uchiha variants award the Eternal Mangekyo upgrade.
     ITACHI("itachi", 260f, 11f, 0.30f, 0.85f, 0.35f, 0.05f, 10),
     SASUKE("sasuke", 240f, 12f, 0.33f, 0.55f, 0.30f, 0.85f, 10),
     MADARA("madara", 320f, 11f, 0.31f, 0.15f, 0.35f, 0.95f, 10),
     SHISUI("shisui", 210f, 10f, 0.38f, 0.25f, 0.80f, 0.35f, 10),
     OBITO("obito", 250f, 12f, 0.32f, 0.45f, 0.20f, 0.75f, 10),
 
-    // --- Missing-nin: no Sharingan, so no Eternal Mangekyo. They drop their own blade
-    // instead, which is what actually made them famous.
+    // Missing-nin variants award their weapons instead of eye upgrades.
     KISAME("kisame", 290f, 10f, 0.31f, 0f, 0f, 0f, 6),
     ZABUZA("zabuza", 240f, 9f, 0.32f, 0f, 0f, 0f, 6),
     HIDAN("hidan", 270f, 8f, 0.33f, 0f, 0f, 0f, 6),
     DEIDARA("deidara", 220f, 10f, 0.34f, 0f, 0f, 0f, 6),
     SASORI("sasori", 235f, 11f, 0.30f, 0f, 0f, 0f, 6),
 
-    // --- Legends of the other great bloodlines. Appended, never inserted: the variant is
-    // stored in NBT as an ordinal, so reordering this enum would turn every saved boss in
-    // every existing world into somebody else.
+    // Append new variants: NBT stores the enum ordinal.
     /**
      * First Hokage. The strongest shinobi who ever lived, and the wood proves it.
      *
@@ -49,7 +46,7 @@ public enum MangekyoBossVariant {
      */
     HASHIRAMA("hashirama", 420f, 13f, 0.29f, 0.25f, 0.75f, 0.35f, 4),
     /** Pain, in Yahiko's body. Rinnegan, and gravity does what he says. */
-    NAGATO("nagato", 340f, 12f, 0.28f, 0.55f, 0.40f, 0.75f, 3),
+    NAGATO("nagato", 340f, 10f, 0.28f, 0.55f, 0.40f, 0.75f, 3),
     /** Copy Ninja. A transplanted Sharingan, a Kamui, and a thousand stolen techniques. */
     KAKASHI("kakashi", 280f, 10f, 0.34f, 0.50f, 0.55f, 0.85f, 4),
     /** Kurama's jinchuriki. Clones, spiralling spheres, and a fox behind all of it. */
@@ -85,7 +82,8 @@ public enum MangekyoBossVariant {
     /** A chunin instructor. The weakest thing on this list, and he knows the basics cold. */
     IRUKA("iruka", 150f, 7f, 0.32f, 0.45f, 0.35f, 0.25f, 6),
     /** White Zetsu. Copies itself, sinks into the ground, and wears other people's faces. */
-    WHITE_ZETSU("white_zetsu", 180f, 8f, 0.30f, 0.85f, 0.90f, 0.85f, 6);
+    WHITE_ZETSU("white_zetsu", 180f, 8f, 0.30f, 0.85f, 0.90f, 0.85f, 6),
+    KONAN("konan", 260f, 8f, 0.32f, 0.82f, 0.80f, 0.95f, 3);
 
     /** What killing this wielder leaves behind. */
     public enum BossDrop {
@@ -100,7 +98,8 @@ public enum MangekyoBossVariant {
         /** Kakashi: his transplanted Sharingan - exactly how he got it himself. */
         SHARINGAN,
         /** Hashirama, Naruto, Shikamaru: no eye to take, so a scroll of their art. */
-        SCROLL
+        SCROLL,
+        PAPER
     }
 
     /**
@@ -117,6 +116,7 @@ public enum MangekyoBossVariant {
             case KAKASHI -> BossDrop.SHARINGAN;
             case HASHIRAMA, NARUTO, SHIKAMARU, GAARA, KANKURO, KAKUZU, HAKU, KUROTSUCHI,
                     MIGHT_GUY, SAKURA, IRUKA, WHITE_ZETSU -> BossDrop.SCROLL;
+            case KONAN -> BossDrop.PAPER;
         };
     }
 
@@ -209,25 +209,14 @@ public enum MangekyoBossVariant {
         return this.phaseCount() > 1;
     }
 
-    /**
-     * How many health bars this wielder actually has.
-     *
-     * This used to be five for everyone, which is where the escalation idea broke down: the
-     * phase multipliers total 8.7 base health bars, so Iruka - a chunin instructor, the
-     * weakest thing on the roster at 150 health - had roughly 1300 effective, and so did
-     * Zabuza, Haku and Hidan. A character with one trick does not need four escalations to
-     * show it, and giving them one made the low tier a slog rather than a warm-up.
-     *
-     * S-rank Mangekyo wielders and the legends keep the full ladder; everyone else gets the
-     * number of acts their kit can actually fill.
-     */
+    /** Number of health bars, independent of the number of Susanoo forms. */
     public int phaseCount() {
         return switch (this) {
             // Uchiha and the legends: the full four-step climb into a Complete Body or its
             // equivalent is the fight.
-            case ITACHI, SASUKE, MADARA, SHISUI, OBITO, HASHIRAMA, NAGATO, NARUTO, KAKASHI -> 5;
+            case ITACHI, SASUKE, MADARA, SHISUI, OBITO, HASHIRAMA, NARUTO, KAKASHI -> 5;
             // Heavyweights with a real second and third gear.
-            case KISAME, HIDAN, KAKUZU, GAARA, SASORI, MIGHT_GUY, SAKURA, KUROTSUCHI -> 3;
+            case KISAME, HIDAN, KAKUZU, GAARA, SASORI, MIGHT_GUY, SAKURA, KUROTSUCHI, NAGATO, KONAN -> 3;
             // One strong idea each, executed twice.
             case ZABUZA, DEIDARA, HINATA, SHIKAMARU, KANKURO, TEMARI, HAKU, TENTEN,
                  WHITE_ZETSU -> 2;
@@ -236,16 +225,9 @@ public enum MangekyoBossVariant {
         };
     }
 
-    /**
-     * Whether stage 4 turns this wielder into an actual giant with a thirteen-block hitbox.
-     *
-     * Only the two who canonically have one. It has to stay separate from {@link #transforms()}
-     * because the hitbox growth, the headroom requirement and the crush aura all hang off it -
-     * letting Shikamaru reach stage 4 should sharpen his shadows, not inflate him into a
-     * building.
-     */
+    /** Whether the final transformation uses a giant hitbox. Itachi stops at Armored Susanoo. */
     public boolean hasGiantForm() {
-        return this.hasSusanoo() || this.hasKuramaCloak() || this.hasSandCloak();
+        return (this.hasSusanoo() && this != ITACHI) || this.hasKuramaCloak() || this.hasSandCloak();
     }
 
     public float maxHealth() {
@@ -319,21 +301,17 @@ public enum MangekyoBossVariant {
             // Itachi, Shisui and Obito all fought with a plain kunai far more often than
             // with anything exotic.
             case ITACHI, SHISUI, OBITO -> com.sekwah.narutomod.item.NarutoItems.KUNAI;
-            case SASUKE -> com.sekwah.narutomod.item.NarutoItems.KUSANAGI;
+            case SASUKE -> com.sekwah.narutomod.item.NarutoItems.SASUKE_CHOKUTO;
             case MADARA -> com.sekwah.narutomod.item.NarutoItems.GUNBAI;
             case KISAME -> com.sekwah.narutomod.item.NarutoItems.SAMEHADA;
             case ZABUZA -> com.sekwah.narutomod.item.NarutoItems.KUBIKIRIBOCHO;
-            // No scythe exists in this mod; Kabutowari is the only two-handed executioner's
-            // weapon on the roster and reads correctly at a distance.
-            case HIDAN -> com.sekwah.narutomod.item.NarutoItems.KABUTOWARI;
+            case HIDAN -> com.sekwah.narutomod.item.NarutoItems.HIDAN_SCYTHE;
             case DEIDARA -> com.sekwah.narutomod.item.NarutoItems.EXPLOSIVE_KUNAI;
             case SASORI -> com.sekwah.narutomod.item.NarutoItems.SENBON;
             // Kakashi's White Light Chakra Sabre; the chakra blade is its closest match here.
             case KAKASHI -> com.sekwah.narutomod.item.NarutoItems.CHAKRA_BLADE;
             case NARUTO, SHIKAMARU -> com.sekwah.narutomod.item.NarutoItems.KUNAI;
-            // Hashirama, Nagato and Hinata all fought empty-handed - the wood, the gravity
-            // and the Gentle Fist are the weapon. Giving them a knife would be wrong twice
-            // over: wrong for the character, and it would quietly add its damage on top.
+            case NAGATO -> com.sekwah.narutomod.item.NarutoItems.BLACK_RECEIVER;
             case TEMARI -> com.sekwah.narutomod.item.NarutoItems.FOLDING_FAN;
             case TENTEN -> com.sekwah.narutomod.item.NarutoItems.FUMA_SHURIKEN;
             case HAKU -> com.sekwah.narutomod.item.NarutoItems.SENBON;
@@ -342,13 +320,13 @@ public enum MangekyoBossVariant {
             // puppets; Kakuzu's threads are his own body; and giving Guy or Sakura a knife
             // would be wrong twice over - wrong for the character, and it would quietly add
             // its damage on top of fists that are already the whole point of them.
-            case HASHIRAMA, NAGATO, HINATA, GAARA, KANKURO, KAKUZU, KUROTSUCHI,
-                    MIGHT_GUY, SAKURA, WHITE_ZETSU -> null;
+            case HASHIRAMA, HINATA, GAARA, KANKURO, KAKUZU, KUROTSUCHI,
+                    MIGHT_GUY, SAKURA, WHITE_ZETSU, KONAN -> null;
         };
     }
 
     public ResourceLocation texture() {
-        return new ResourceLocation(NarutoMod.MOD_ID, "textures/entity/boss/" + this.formId + ".png");
+        return new ResourceLocation(NarutoMod.MOD_ID, "textures/entity/boss/" + (this == NAGATO ? "pain" : this.formId) + ".png");
     }
 
     /** Translation key for chat/name display, e.g. "mangekyo.form.itachi". */

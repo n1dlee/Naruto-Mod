@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "narutomod:scroll_chidori"
+    },
+    {
+      "item": "narutomod:scroll_shadow_clone"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "narutomod:scroll_lightning_transmission"
+  }
+}

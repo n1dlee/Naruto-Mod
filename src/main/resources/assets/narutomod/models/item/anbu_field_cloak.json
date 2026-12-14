@@ -1,0 +1,9 @@
+{
+  "parent": "narutomod:custom/anbu_field_cloak",
+  "textures": {
+    "cloth": "narutomod:robe_hood",
+    "cuff": "minecraft:block/light_gray_wool",
+    "clasp": "minecraft:block/iron_block",
+    "particle": "minecraft:block/light_gray_wool"
+  }
+}

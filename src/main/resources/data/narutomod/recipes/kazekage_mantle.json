@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "D D",
+    "FFF",
+    "FFF"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:green_dye"
+    },
+    "F": {
+      "item": "narutomod:fabric"
+    }
+  },
+  "result": {
+    "item": "narutomod:kazekage_mantle",
+    "count": 1
+  }
+}

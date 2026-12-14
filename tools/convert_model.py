@@ -97,8 +97,10 @@ def descriptor_arg_count(signature):
 
 def parse(path):
     with open(path, "r", encoding="utf-8", errors="replace") as fh:
-        lines = fh.readlines()
+        return parse_lines(fh.readlines(), path)
 
+
+def parse_lines(lines, source):
     # Only the constructor body. A constructor is the one member whose name, stripped of
     # modifiers, is exactly the fully-qualified class name -- inner-class constructors take
     # the outer instance as a hidden first argument, so an empty parameter list is no test.
@@ -109,7 +111,7 @@ def parse(path):
             owner_class = m.group(1)
             break
     if owner_class is None:
-        raise SystemExit("could not find the class declaration in %s" % path)
+        raise SystemExit("could not find the class declaration in %s" % source)
 
     body, inside = [], False
     for line in lines:
@@ -123,7 +125,7 @@ def parse(path):
                 break
             body.append(stripped)
     if not body:
-        raise SystemExit("no constructor body found in %s" % path)
+        raise SystemExit("no constructor body found in %s" % source)
 
     parts = {}
     tex_w, tex_h = 64, 64

@@ -1,0 +1,13 @@
+{
+  "structures": [{"structure": "narutomod:hidden_leaf_market", "weight": 1}],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 4127584,
+    "spacing": 30,
+    "separation": 13,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 7
+    }
+  }
+}

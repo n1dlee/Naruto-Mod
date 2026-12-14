@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "narutomod:chakra_paper" },
+    { "item": "minecraft:paper" },
+    { "item": "minecraft:honey_bottle" },
+    { "item": "minecraft:glow_berries" }
+  ],
+  "result": { "item": "narutomod:medical_scroll", "count": 2 }
+}

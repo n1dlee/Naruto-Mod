@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt", "minecraft:rooted_dirt",
+    "minecraft:podzol", "minecraft:mycelium", "minecraft:mud", "minecraft:clay", "minecraft:sand",
+    "minecraft:red_sand", "minecraft:gravel", "minecraft:stone", "minecraft:granite", "minecraft:diorite",
+    "minecraft:andesite", "minecraft:tuff", "minecraft:deepslate", "minecraft:calcite", "minecraft:netherrack",
+    "minecraft:basalt", "minecraft:blackstone", "minecraft:end_stone", "#minecraft:terracotta"
+  ]
+}

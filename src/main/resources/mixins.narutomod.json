@@ -5,10 +5,16 @@
   "package": "com.sekwah.narutomod.mixin",
   "refmap": "mixins.narutomod.refmap.json",
   "mixins": [
-    "common.TripWireBlockMixin"
+    "common.NinjaEndFightMixin",
+    "common.TripWireBlockMixin",
+    "common.PlayerSizeMixin",
+    "common.SurfaceWalkTravelMixin"
   ],
   "client": [
+    "client.CameraMixin",
+    "client.ItemInHandRendererMixin",
     "client.LocalPlayerMixin",
+    "client.LivingEntityRendererMixin",
     "client.PlayerModelMixin",
     "client.PlayerRendererMixin"
   ],

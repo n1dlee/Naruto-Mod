@@ -20,9 +20,15 @@ import net.minecraft.world.level.Level;
 public class KunaiItem extends Item {
 
     protected Multimap<Attribute, AttributeModifier> weaponAttributes;
+    private final boolean threeProng;
 
     public KunaiItem(Item.Properties properties) {
+        this(properties, false);
+    }
+
+    public KunaiItem(Item.Properties properties, boolean threeProng) {
         super(properties);
+        this.threeProng = threeProng;
         ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
         builder.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Tool modifier", 3.0D, AttributeModifier.Operation.ADDITION));
         builder.put(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_UUID, "Tool modifier", -1.8F, AttributeModifier.Operation.ADDITION));
@@ -32,34 +38,40 @@ public class KunaiItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
         ItemStack usedItem = playerIn.getItemInHand(handIn);
-        playerIn.getCooldowns().addCooldown(this, 10);
-        worldIn.playSound(null, playerIn.getX(), playerIn.getY(), playerIn.getZ(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.0F, 1.0F / (worldIn.random.nextFloat() * 0.4F + 1.2F) + 0.5F);
-        if (!worldIn.isClientSide) {
-            AbstractArrow kunaiEntity = createShootingEntity(worldIn, playerIn);
-
-            kunaiEntity.shootFromRotation(playerIn, playerIn.getXRot(), playerIn.getYRot(), 0.0F, 3.0F, 1.0F);
-            kunaiEntity.setBaseDamage(2);
-
-            worldIn.addFreshEntity(kunaiEntity);
+        if (playerIn.isSpectator() || playerIn.getCooldowns().isOnCooldown(this)) {
+            return InteractionResultHolder.fail(usedItem);
         }
-
-
+        if (worldIn.isClientSide) {
+            return InteractionResultHolder.success(usedItem);
+        }
+        AbstractArrow kunaiEntity = createShootingEntity(worldIn, playerIn, usedItem);
+        kunaiEntity.shootFromRotation(playerIn, playerIn.getXRot(), playerIn.getYRot(), 0, 3, this.threeProng ? .5f : 1);
+        kunaiEntity.setBaseDamage(2);
+        if (!worldIn.addFreshEntity(kunaiEntity)) {
+            return InteractionResultHolder.fail(usedItem);
+        }
+        playerIn.getCooldowns().addCooldown(this, 10);
+        worldIn.playSound(null, playerIn.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS,
+                1, 1 / (worldIn.random.nextFloat() * .4f + 1.2f) + .5f);
         if (!playerIn.getAbilities().instabuild) {
             usedItem.shrink(1);
         }
-
-        return InteractionResultHolder.sidedSuccess(usedItem, worldIn.isClientSide);
-
+        return InteractionResultHolder.consume(usedItem);
     }
 
     public AbstractArrow createShootingEntity(Level worldIn, Player playerIn) {
 
         KunaiEntity entity = new KunaiEntity(worldIn, playerIn);
+        entity.setThreeProng(this.threeProng);
 
         entity.pickup = playerIn.getAbilities().instabuild ?
                 AbstractArrow.Pickup.CREATIVE_ONLY: AbstractArrow.Pickup.ALLOWED;
 
         return entity;
+    }
+
+    protected AbstractArrow createShootingEntity(Level level, Player player, ItemStack stack) {
+        return createShootingEntity(level, player);
     }
 
     @Override

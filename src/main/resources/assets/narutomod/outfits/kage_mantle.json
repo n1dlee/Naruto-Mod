@@ -1,0 +1,14 @@
+{
+  "texture": [64,64],
+  "parts": {
+    "biped_body": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "bone": {"parent":"biped_body","pos":[0,0,0],"rot":[0.1222,0,0],"boxes":[[40,32,-4,0,-2,8,20,4,0.6,false]]},
+    "bone8": {"parent":"biped_body","pos":[0,0,0],"rot":[-0.1222,0,0],"boxes":[[16,32,-4,0,-2,8,20,4,0.6,false]]},
+    "collar": {"parent":"biped_body","pos":[0,0,-1.8],"rot":[-0.2182,0,0],"boxes":[[40,56,-4,-4,0,8,4,4,1.5,false]]},
+    "bone6": {"parent":"collar","pos":[0,0.35,3.25],"rot":[-0.6109,0,0],"boxes":[[20,57,-4,-6,-1,8,5,2,1.5,false]]},
+    "collar2": {"parent":"biped_body","pos":[0,0,-1.8],"rot":[-0.2182,0,0],"boxes":[[0,24,-4,-4,0,8,4,4,1.4,false]]},
+    "bone2": {"parent":"collar2","pos":[0,0.35,3.25],"rot":[-0.6109,0,0],"boxes":[[0,57,-4,-6,-1,8,5,2,1.4,false]]},
+    "biped_right_arm": {"parent":null,"pos":[-5,2,0],"rot":[0,0,0],"boxes":[[0,32,-3,-2,-2,4,12,4,0.5,false]]},
+    "biped_left_arm": {"parent":null,"pos":[5,2,0],"rot":[0,0,0],"boxes":[[0,32,-1,-2,-2,4,12,4,0.5,true]]}
+  }
+}

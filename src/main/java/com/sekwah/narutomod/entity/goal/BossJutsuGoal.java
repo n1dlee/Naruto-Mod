@@ -1,11 +1,33 @@
 package com.sekwah.narutomod.entity.goal;
 
+import com.sekwah.narutomod.events.ChidoriDashEvents;
+import com.sekwah.narutomod.events.NagashiEvents;
+import com.sekwah.narutomod.events.KaitenEvents;
+import com.sekwah.narutomod.events.TrigramPalmsEvents;
+import com.sekwah.narutomod.events.FlickerEvents;
+
 import com.sekwah.narutomod.abilities.NarutoAbilities;
+import com.sekwah.narutomod.entity.BossCastRhythm;
 import com.sekwah.narutomod.entity.MangekyoBossEntity;
 import com.sekwah.narutomod.entity.jutsuprojectile.AmaterasuFireEntity;
-import com.sekwah.narutomod.entity.jutsuprojectile.FireballJutsuEntity;
-import com.sekwah.narutomod.entity.jutsuprojectile.WaterBulletJutsuEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.GreatFireballEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.FireWallEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.HakuMirrorArena;
+import com.sekwah.narutomod.entity.jutsuprojectile.ChakraDragonEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.ChibakuTenseiEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.RasenshurikenEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.KirinStrikeEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.WaterShotEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.GianBeamEntity;
+import com.sekwah.narutomod.entity.jutsuprojectile.GustFrontEntity;
+import com.sekwah.narutomod.item.weapons.HeroWeaponItem;
+import com.sekwah.narutomod.network.PacketHandler;
+import com.sekwah.narutomod.network.s2c.BanshoTetherPacket;
+import com.sekwah.narutomod.network.s2c.ShinraWavePacket;
 import com.sekwah.narutomod.util.NarutoParticles;
+import com.sekwah.narutomod.util.BanshoPull;
+import com.sekwah.narutomod.util.JutsuAim;
+import com.sekwah.narutomod.util.ShinraWave;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -17,10 +39,15 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraftforge.registries.RegistryObject;
 import org.joml.Vector3f;
 
 import java.util.EnumSet;
+import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Lets a Mangekyo boss actually fight like the wielder it is named after. Nothing else in
@@ -50,20 +77,8 @@ public class BossJutsuGoal extends Goal {
 
     /** Only a ceiling now — a boss in melee is still very much allowed to cast. */
     private static final double MAX_RANGE = 32.0;
-    /**
-     * Enough to cover the most expensive fallback in any rotation. Every branch ends in an
-     * unconditional cast, so the floor has to clear that cast's cost or a drained boss would
-     * be throwing techniques for free.
-     *
-     * It did not: the floor was 40 while the costliest unconditional cast is 70, so a boss
-     * between those two numbers went right on casting with chakra it did not have. The floor
-     * is now the real maximum across every pay() call in this file. Raise it if a more
-     * expensive technique is ever added to the bottom of a menu.
-     */
-    private static final float MIN_CHAKRA = 70f;
+    private static final int MIN_CHAKRA = com.sekwah.narutomod.entity.BossChakraReserve.NINJA_CAST_FLOOR;
 
-    private static final DustParticleOptions CROW_BLACK =
-            new DustParticleOptions(new Vector3f(0.08F, 0.08F, 0.12F), 1.4F);
     private static final DustParticleOptions POISON_GREEN =
             new DustParticleOptions(new Vector3f(0.35F, 0.75F, 0.20F), 1.1F);
     private static final DustParticleOptions CURSE_CRIMSON =
@@ -77,18 +92,16 @@ public class BossJutsuGoal extends Goal {
         CLAY_BARRAGE,
         /** Shisui: blink around the target, cutting once per appearance. */
         BODY_FLICKER,
-        /** Madara: a sweeping wall of fire dragged across the target's position. */
-        FIRE_WAVE,
         /** Kisame: three water sharks fired in sequence. */
         SHARK_VOLLEY,
         /** Sasori: a fan of poisoned senbon. */
         SENBON_VOLLEY,
-        /** Hinata: the Eight Trigrams palm sequence, doubling as it goes. */
-        SIXTY_FOUR_PALMS,
         /** Naruto: a wave of shadow clones piling in one after another. */
         CLONE_FLURRY,
         /** Hashirama: a wooden dragon's head driving forward through the ground. */
-        WOOD_DRAGON
+        WOOD_DRAGON,
+        DEVA_PULL,
+        DEVA_PUSH
     }
 
     /**
@@ -111,12 +124,6 @@ public class BossJutsuGoal extends Goal {
      */
     private enum Telegraph {
         /**
-         * Eye contact, held. The longest window in the game, guarding the effects that end
-         * your participation in the fight — and answered by getting behind something.
-         */
-        GENJUTSU(26, true, NarutoParticles.GENJUTSU_RED, SoundEvents.ENDERMAN_STARE,
-                MangekyoBossEntity.CastPose.STARE),
-        /**
          * Fixed on one person: a bind, a pull, a black flame. Shorter than a genjutsu, still
          * broken by cover.
          */
@@ -127,6 +134,10 @@ public class BossJutsuGoal extends Goal {
          * moving instead of by hiding, and cover will not save you.
          */
         HEAVY(28, false, NarutoParticles.CHAIN_GOLD, SoundEvents.BEACON_ACTIVATE,
+                MangekyoBossEntity.CastPose.GATHER),
+        PAPER_WINGS(30, false, KonanPaperCombat.IVORY, SoundEvents.ARMOR_EQUIP_ELYTRA,
+                MangekyoBossEntity.CastPose.PAPER_WINGS),
+        PAPER_SEA(44, false, NarutoParticles.CHAIN_GOLD, SoundEvents.CANDLE_EXTINGUISH,
                 MangekyoBossEntity.CastPose.GATHER);
 
         private final int windupTicks;
@@ -146,7 +157,24 @@ public class BossJutsuGoal extends Goal {
     }
 
     private final MangekyoBossEntity boss;
-    private int cooldown;
+    private int declaredRecovery;
+    private DuelMove lastDuelMove;
+    private DevaMove lastDevaMove;
+    private KonanPaperCombat.Move lastPaperMove;
+    private KonanPaperTimeline.Cast paperCast;
+    private LivingEntity devaPullTarget;
+    private Vec3 devaPushCenter = Vec3.ZERO;
+    private final Set<UUID> devaPushContacts = new HashSet<>();
+
+    private enum DuelMove { SWORD, YASAKA, FIRE_WALL, GUNBAI, RASENGAN, CLONES, CLONE_FEINT, RASENSHURIKEN }
+    private enum DevaMove { CORE, PUSH, PULL }
+    private static final List<DevaMove> DEVA_ROTATION = List.of(DevaMove.CORE, DevaMove.PUSH, DevaMove.PULL);
+
+    private static final List<DuelMove> MADARA_NEAR = List.of(DuelMove.SWORD, DuelMove.GUNBAI, DuelMove.FIRE_WALL);
+    private static final List<DuelMove> MADARA_FAR = List.of(DuelMove.FIRE_WALL, DuelMove.YASAKA, DuelMove.GUNBAI);
+    private static final List<DuelMove> MADARA_GIANT = List.of(DuelMove.SWORD, DuelMove.YASAKA, DuelMove.FIRE_WALL, DuelMove.GUNBAI);
+    private static final List<DuelMove> NARUTO_NEAR = List.of(DuelMove.RASENGAN, DuelMove.CLONES, DuelMove.CLONE_FEINT);
+    private static final List<DuelMove> NARUTO_FAR = List.of(DuelMove.RASENSHURIKEN, DuelMove.CLONES);
 
     private Sustained sustained;
     private int sustainedStep;
@@ -174,16 +202,15 @@ public class BossJutsuGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (this.cooldown > 0) {
-            this.cooldown--;
+        if (!this.boss.canStartJutsu() || this.boss.isKamuiPhased() || KaitenEvents.spinning(this.boss) || TrigramPalmsEvents.running(this.boss)) {
             return false;
         }
         LivingEntity target = this.boss.getTarget();
-        if (target == null || !target.isAlive()) {
+        if (target == null || !target.isAlive() || this.boss.isPhaseChanging()) {
             return false;
         }
         double distance = this.boss.distanceTo(target);
-        if (distance > MAX_RANGE || this.boss.getChakra() < MIN_CHAKRA) {
+        if (distance > MAX_RANGE || !this.boss.canUseChakra(MIN_CHAKRA)) {
             return false;
         }
         // Point blank needs no clean line of sight — they are standing on top of each other.
@@ -193,19 +220,21 @@ public class BossJutsuGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = this.boss.getTarget();
-        if (target == null || !target.isAlive()) {
+        if (target == null || !target.isAlive() || this.boss.isPhaseChanging()) {
             return false;
         }
         // A charging technique keeps the goal alive exactly like a sustained one does. Without
         // this the goal ends on the tick it started, tick() never runs, and every announced
         // technique is silently dropped instead of landing.
-        return this.sustained != null || this.pendingCast != null;
+        return this.sustained != null || this.pendingCast != null
+                || com.sekwah.narutomod.events.YasakaVolleyEvents.preparing(this.boss)
+                || com.sekwah.narutomod.events.SusanooCombat.cutting(this.boss);
     }
 
     @Override
     public void start() {
         LivingEntity target = this.boss.getTarget();
-        if (target == null) {
+        if (target == null || !this.boss.canUseChakra(MIN_CHAKRA)) {
             return;
         }
         this.boss.getLookControl().setLookAt(target, 30f, 30f);
@@ -215,13 +244,14 @@ public class BossJutsuGoal extends Goal {
         this.pendingCast = null;
         this.pendingTelegraph = null;
         this.pendingTicks = 0;
+        this.paperCast = null;
         // Belt and braces on the synced byte: every path that sets a pose also clears it, but a
         // pose that ever did stick would leave the boss frozen mid-gather for the rest of its
         // life, and this is one assignment.
         this.boss.setCastPose(MangekyoBossEntity.CastPose.NONE);
 
         double distance = this.boss.distanceTo(target);
-        this.cooldown = switch (this.boss.getVariant()) {
+        this.declaredRecovery = switch (this.boss.getVariant()) {
             case ITACHI -> castItachi(target, distance);
             case SASUKE -> castSasuke(target, distance);
             case MADARA -> castMadara(target, distance);
@@ -233,7 +263,7 @@ public class BossJutsuGoal extends Goal {
             case DEIDARA -> castDeidara(target, distance);
             case SASORI -> castSasori(target, distance);
             case HASHIRAMA -> castHashirama(target, distance);
-            case NAGATO -> castNagato(target, distance);
+            case NAGATO -> castDeva(target, distance);
             case KAKASHI -> castKakashi(target, distance);
             case NARUTO -> castNaruto(target, distance);
             case HINATA -> castHinata(target, distance);
@@ -249,14 +279,25 @@ public class BossJutsuGoal extends Goal {
             case TENTEN -> castTenten(target, distance);
             case IRUKA -> castIruka(target, distance);
             case WHITE_ZETSU -> castWhiteZetsu(target, distance);
+            case KONAN -> castKonan(target, distance);
         };
     }
 
     @Override
     public void tick() {
+        if (this.boss.isKamuiPhased()) {
+            cancelPendingCast();
+            this.sustained = null;
+            return;
+        }
         // Checked before the sustained-technique early return: the circle has to be able to
         // break on a tick where nothing else is happening, which is most of them.
         tickCurseCircle();
+        if (com.sekwah.narutomod.events.YasakaVolleyEvents.preparing(this.boss)
+                || com.sekwah.narutomod.events.SusanooCombat.cutting(this.boss)) {
+            this.boss.getNavigation().stop();
+            return;
+        }
 
         if (this.pendingCast != null) {
             LivingEntity charging = this.boss.getTarget();
@@ -283,18 +324,23 @@ public class BossJutsuGoal extends Goal {
         switch (this.sustained) {
             case CLAY_BARRAGE -> stepClayBarrage(target);
             case BODY_FLICKER -> stepBodyFlicker(target);
-            case FIRE_WAVE -> stepFireWave(target);
             case SHARK_VOLLEY -> stepSharkVolley(target);
             case SENBON_VOLLEY -> stepSenbonVolley(target);
-            case SIXTY_FOUR_PALMS -> stepSixtyFourPalms(target);
             case CLONE_FLURRY -> stepCloneFlurry(target);
             case WOOD_DRAGON -> stepWoodDragon(target);
+            case DEVA_PULL -> stepDevaPull(target);
+            case DEVA_PUSH -> stepDevaPush();
         }
     }
 
     @Override
     public void stop() {
+        if (this.devaPullTarget != null) finishDevaPull(BanshoPull.Stage.BREAK);
+        this.boss.deferJutsu(BossCastRhythm.recoveryAfter(this.declaredRecovery));
+        this.declaredRecovery = 0;
         this.sustained = null;
+        com.sekwah.narutomod.events.YasakaVolleyEvents.cancel(this.boss);
+        com.sekwah.narutomod.events.SusanooCombat.cancel(this.boss);
         // An interrupted wind-up does not land. If the boss loses its target, gets stunned out
         // of the goal or dies mid-charge, the technique it was gathering dies with it - which
         // is the other half of giving the player a window, because interrupting the cast has
@@ -313,7 +359,7 @@ public class BossJutsuGoal extends Goal {
      * jutsu names instead of turning into a wall of scheduling.
      *
      * <pre>
-     * if (windup(Telegraph.GENJUTSU, target, () -&gt; castTsukuyomi(target))) {
+     * if (windup(Telegraph.FOCUS, target, () -&gt; resolveBind(target))) {
      *     return;
      * }
      * </pre>
@@ -347,13 +393,16 @@ public class BossJutsuGoal extends Goal {
     /** Draws the charge, counts it down, and lands the technique when it runs out. */
     private void tickPendingCast(LivingEntity target) {
         Telegraph telegraph = this.pendingTelegraph;
-        this.boss.getLookControl().setLookAt(target, 30f, 30f);
+        Vec3 focus = this.paperCast == null ? target.getEyePosition() : this.paperCast.mark();
+        if (this.paperCast == null) this.boss.getLookControl().setLookAt(target, 30f, 30f);
+        else this.boss.getLookControl().setLookAt(focus.x, focus.y, focus.z, 30f, 30f);
         // Planted. The MOVE flag stops the pathfinder, but momentum already in the boss would
         // still carry it several blocks through a long wind-up.
         this.boss.setDeltaMovement(0, this.boss.getDeltaMovement().y, 0);
+        if (telegraph == Telegraph.PAPER_WINGS && this.pendingTicks > 7) KonanPaperTimeline.floatBriefly(this.boss);
 
         float progress = 1f - (float) this.pendingTicks / telegraph.windupTicks;
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
+        if (this.paperCast == null && this.boss.level() instanceof ServerLevel serverLevel) {
             // A ring closing on the caster: wide and faint at the announcement, tight and dense
             // as it comes due, so the player can see how long they have left rather than only
             // that something is happening.
@@ -365,10 +414,10 @@ public class BossJutsuGoal extends Goal {
             if (telegraph.needsSight && this.boss.tickCount % 3 == 0) {
                 // The eye contact, drawn. This is the line the player is being told to break.
                 NarutoParticles.spawnBolt(serverLevel, this.boss.getEyePosition(),
-                        target.getEyePosition(), 2, 0.12, telegraph.gather);
+                        focus, 2, 0.12, telegraph.gather);
             }
         }
-        if (this.pendingTicks % 6 == 0) {
+        if (this.paperCast == null && this.pendingTicks % 6 == 0) {
             playCastSound(telegraph.charge, 0.6f + 0.8f * progress);
         }
 
@@ -381,11 +430,14 @@ public class BossJutsuGoal extends Goal {
     /** The wind-up is over: the technique either lands or is answered. */
     private void resolvePendingCast(LivingEntity target, Telegraph telegraph) {
         Runnable resolution = this.pendingCast;
+        var paper = this.paperCast;
         this.pendingCast = null;
         this.pendingTelegraph = null;
+        this.paperCast = null;
         this.boss.setCastPose(MangekyoBossEntity.CastPose.NONE);
 
         if (telegraph.needsSight && !this.boss.getSensing().hasLineOfSight(target)) {
+            if (paper != null) KonanPaperTimeline.cancel(this.boss, paper);
             // They got behind something. The chakra and the cooldown are spent either way -
             // that is what makes reading the cast worth doing.
             fizzle();
@@ -400,13 +452,15 @@ public class BossJutsuGoal extends Goal {
     }
 
     /** Drops a charging technique without resolving it. */
-    private void cancelPendingCast() {
+    public void cancelPendingCast() {
         if (this.pendingCast == null) {
             return;
         }
         this.pendingCast = null;
         this.pendingTelegraph = null;
         this.pendingTicks = 0;
+        if (this.paperCast != null) KonanPaperTimeline.cancel(this.boss, this.paperCast);
+        this.paperCast = null;
         this.boss.setCastPose(MangekyoBossEntity.CastPose.NONE);
         fizzle();
     }
@@ -454,8 +508,8 @@ public class BossJutsuGoal extends Goal {
             offer(NarutoAbilities.CROW_GENJUTSU);
             return 22;
         }
-        if (roll < 40 && pay(55f)) {
-            castTsukuyomi(target);
+        if (roll < 40 && com.sekwah.narutomod.events.TsukuyomiEvents.canStartBoss(this.boss, target) && pay(55f)) {
+            com.sekwah.narutomod.events.TsukuyomiEvents.startBoss(this.boss, target);
             offer(NarutoAbilities.TSUKUYOMI);
             return 90;
         }
@@ -474,6 +528,11 @@ public class BossJutsuGoal extends Goal {
     private int castSasuke(LivingEntity target, double distance) {
         int roll = this.boss.getRandom().nextInt(100);
         if (distance > CLOSE_RANGE) {
+            if (this.boss.getSusanooStage() > 0 && roll >= 85 && pay(48f)) {
+                castBlackFlame(target);
+                offer(NarutoAbilities.AMATERASU);
+                return 56;
+            }
             boolean openSky = this.boss.level().canSeeSky(target.blockPosition());
             if (openSky && roll < 45 && pay(70f)) {
                 castKirin(target);
@@ -485,7 +544,9 @@ public class BossJutsuGoal extends Goal {
                 offer(NarutoAbilities.FIREBALL);
                 return 24;
             }
-            pay(35f);
+            if (!ChidoriDashEvents.canStart(this.boss) || !pay(35f)) {
+                return 12;
+            }
             castChidoriDash(target);
             offer(NarutoAbilities.CHIDORI_DASH);
             return 34;
@@ -508,35 +569,58 @@ public class BossJutsuGoal extends Goal {
 
     /** Madara: the war fan, a wall of fire, and a Susanoo sweep once the shell is up. */
     private int castMadara(LivingEntity target, double distance) {
-        int roll = this.boss.getRandom().nextInt(100);
-        if (this.boss.getSusanooStage() >= 2 && distance <= 8.0 && roll < 40 && pay(40f)) {
-            castSusanooSweep();
-            offer(NarutoAbilities.SUSANOO);
-            return 45;
-        }
-        if (roll < 70 && pay(45f)) {
-            this.sustained = Sustained.FIRE_WAVE;
-            playCastSound(SoundEvents.BLAZE_SHOOT, 0.6f);
-            offer(NarutoAbilities.FIREBALL);
-            return 60;
-        }
-        pay(30f);
-        castShockwave(target);
+        int stage = this.boss.getSusanooStage();
+        List<DuelMove> rotation = stage == 4 ? MADARA_GIANT : distance <= 6 ? MADARA_NEAR : MADARA_FAR;
+        return playDuel(rotation, move -> switch (move) {
+            case SWORD -> castMadaraSword(target, distance, stage);
+            case YASAKA -> stage >= 2 && distance >= (stage == 4 ? 10 : 8)
+                    && com.sekwah.narutomod.events.YasakaVolleyEvents.startBoss(this.boss, target) ? 60 : 0;
+            case FIRE_WALL -> castMadaraFire(target);
+            case GUNBAI -> castMadaraFan(target);
+            default -> 0;
+        });
+    }
+
+    private int castMadaraSword(LivingEntity target, double distance, int stage) {
+        boolean inRange = stage == 4 ? distance >= 6 && distance <= 19 : distance <= 6;
+        if (!inRange || !com.sekwah.narutomod.events.SusanooCombat.startBoss(this.boss, target)) return 0;
+        offer(NarutoAbilities.SUSANOO);
+        return stage == 4 ? 52 : 44;
+    }
+
+    private int castMadaraFire(LivingEntity target) {
+        if (!this.boss.hasLineOfSight(target) || !pay(45)) return 0;
+        Vec3 lane = aimVector(target);
+        windup(Telegraph.FOCUS, target, () -> {
+            FireWallEntity.start(this.boss, lane, 7f, 3);
+            offer(NarutoAbilities.GREAT_FIRE_ANNIHILATION);
+        });
+        return 52;
+    }
+
+    private int castMadaraFan(LivingEntity target) {
+        if (!pay(30)) return 0;
+        GustFrontEntity.fan(this.boss, aimVector(target), net.minecraft.world.InteractionHand.MAIN_HAND, 1f, true);
         offer(NarutoAbilities.GUNBAI_WIND);
-        return 30;
+        return 32;
+    }
+
+    private int playDuel(List<DuelMove> rotation, java.util.function.ToIntFunction<DuelMove> attempt) {
+        var turn = BossCastRhythm.next(rotation, this.lastDuelMove, attempt);
+        this.lastDuelMove = turn.move();
+        return turn.delay();
     }
 
     /** Shisui: takes you out of the fight rather than out of your health bar. */
     private int castShisui(LivingEntity target, double distance) {
         int roll = this.boss.getRandom().nextInt(100);
-        if (roll < 30 && pay(60f)) {
-            castKotoamatsukami(target);
+        if (roll < 30 && com.sekwah.narutomod.events.KotoInfluenceEvents.canStartBoss(this.boss, target) && pay(60f)) {
+            com.sekwah.narutomod.events.KotoInfluenceEvents.startBoss(this.boss, target);
             offer(NarutoAbilities.KOTOAMATSUKAMI);
             return 140;
         }
         if (roll < 75 && pay(35f)) {
             this.sustained = Sustained.BODY_FLICKER;
-            playCastSound(SoundEvents.ENDERMAN_TELEPORT, 1.3f);
             offer(NarutoAbilities.BODY_FLICKER);
             return 48;
         }
@@ -565,8 +649,7 @@ public class BossJutsuGoal extends Goal {
             offer(NarutoAbilities.FIREBALL);
             return 26;
         }
-        if (roll < 28 && pay(45f)) {
-            castIntangible();
+        if (roll < 28 && this.boss.beginKamuiPhase()) {
             offer(NarutoAbilities.KAMUI_PHASE);
             return 110;
         }
@@ -736,39 +819,92 @@ public class BossJutsuGoal extends Goal {
         return 40;
     }
 
-    /** Nagato: nothing he does is an attack so much as a change to where things are. */
-    private int castNagato(LivingEntity target, double distance) {
-        int roll = this.boss.getRandom().nextInt(100);
-        if (distance > CLOSE_RANGE) {
-            if (roll < 40 && pay(60f)) {
-                castChibakuTensei(target);
-                offer(NarutoAbilities.BANSHO_TENIN);
-                return 90;
-            }
-            if (roll < 80 && pay(35f)) {
-                castGravityPull(target);
-                offer(NarutoAbilities.BANSHO_TENIN);
-                return 45;
-            }
-            pay(30f);
-            castPretaAbsorb();
-            offer(NarutoAbilities.PRETA_PATH);
-            return 80;
-        }
-        if (roll < 55 && pay(55f)) {
-            castShinraTensei();
-            offer(NarutoAbilities.SHINRA_TENSEI);
-            return 70;
-        }
-        if (roll < 80 && pay(30f)) {
-            castPretaAbsorb();
-            offer(NarutoAbilities.PRETA_PATH);
-            return 80;
-        }
-        pay(35f);
-        castGravityPull(target);
+    private int castDeva(LivingEntity target, double distance) {
+        var turn = BossCastRhythm.nextOrRepeat(DEVA_ROTATION, this.lastDevaMove, move -> switch (move) {
+            case CORE -> startDevaCore(target, distance);
+            case PUSH -> distance <= ShinraWave.RANGE && pay(42) ? prepareDevaPush() : 0;
+            case PULL -> distance >= 3 && distance <= BanshoPull.RANGE && pay(32) ? prepareDevaPull(target) : 0;
+        });
+        this.lastDevaMove = turn.move();
+        return turn.delay();
+    }
+
+    private int prepareDevaPush() {
+        castShinraTensei();
+        offer(NarutoAbilities.SHINRA_TENSEI);
+        return 42;
+    }
+
+    private int prepareDevaPull(LivingEntity target) {
+        windup(Telegraph.FOCUS, target, () -> {
+            if (!target.isAlive() || target.distanceTo(this.boss) > BanshoPull.RANGE || !this.boss.hasLineOfSight(target)) return;
+            this.devaPullTarget = target;
+            this.sustained = Sustained.DEVA_PULL;
+            signalDevaPull(BanshoPull.Stage.FOCUS, target);
+            playCastSound(SoundEvents.PORTAL_TRIGGER, 1.4f);
+        });
         offer(NarutoAbilities.BANSHO_TENIN);
-        return 45;
+        return 32;
+    }
+
+    private void stepDevaPull(LivingEntity target) {
+        double distance = target.distanceTo(this.boss);
+        if (target != this.devaPullTarget || distance > BanshoPull.RANGE || !this.boss.hasLineOfSight(target)) {
+            finishDevaPull(BanshoPull.Stage.BREAK);
+            return;
+        }
+        if (distance <= BanshoPull.STOP || this.sustainedTicks > BanshoPull.DURATION) {
+            finishDevaPull(BanshoPull.Stage.RELEASE);
+            return;
+        }
+        Vec3 pull = BanshoPull.velocity(target.position(), this.boss.position(), this.sustainedTicks, false,
+                target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE), target.onGround());
+        target.setDeltaMovement(pull);
+        target.hurtMarked = true;
+        if ((this.sustainedTicks & 1) == 0) signalDevaPull(BanshoPull.Stage.DRAG, target);
+    }
+
+    private void finishDevaPull(BanshoPull.Stage stage) {
+        if (this.devaPullTarget != null) signalDevaPull(stage, this.devaPullTarget);
+        this.devaPullTarget = null;
+        this.sustained = null;
+    }
+
+    private void signalDevaPull(BanshoPull.Stage stage, LivingEntity target) {
+        if (!(this.boss.level() instanceof ServerLevel level)) return;
+        Vec3 hand = this.boss.getEyePosition().subtract(0, .36, 0);
+        PacketHandler.sendNear(new BanshoTetherPacket(level.dimension().location(), -this.boss.getId(),
+                stage, hand, JutsuAim.center(target)), level, hand, 42);
+    }
+
+    private int castKonan(LivingEntity target, double distance) {
+        var turn = BossCastRhythm.nextOrRepeat(KonanPaperCombat.rotation(), this.lastPaperMove,
+                move -> preparePaper(move, target, distance));
+        this.lastPaperMove = turn.move();
+        return turn.delay();
+    }
+
+    private int preparePaper(KonanPaperCombat.Move move, LivingEntity target, double distance) {
+        if (!move.available(distance, this.boss.isFinalCombatPhase(), this.boss.signatureSpent())) return 0;
+        var cast = KonanPaperTimeline.plan(this.boss, move, move.zone() ? target.position() : JutsuAim.center(target));
+        if (cast == null || !pay(move.cost)) return 0;
+        var telegraph = switch (move) {
+            case DRIZZLE -> Telegraph.PAPER_WINGS;
+            case SEA -> Telegraph.PAPER_SEA;
+            case BIND -> Telegraph.HEAVY;
+            default -> Telegraph.FOCUS;
+        };
+        this.paperCast = cast;
+        if (move == KonanPaperCombat.Move.DRIZZLE && this.boss.onGround()) {
+            this.boss.setDeltaMovement(0, .28, 0);
+            this.boss.hurtMarked = true;
+        }
+        KonanPaperTimeline.warn(this.boss, cast);
+        windup(telegraph, target, () -> {
+            if (!KonanPaperTimeline.release(this.boss, cast)) KonanPaperTimeline.cancel(this.boss, cast);
+            else if (move == KonanPaperCombat.Move.SEA) this.boss.spendSignature();
+        });
+        return move.recovery;
     }
 
     /** Kakashi: no single nature, which is exactly the point - he has all of them. */
@@ -800,7 +936,9 @@ public class BossJutsuGoal extends Goal {
             offer(NarutoAbilities.KAMUI);
             return 34;
         }
-        pay(30f);
+        if (!pay(30f)) {
+            return 12;
+        }
         castNagashi();
         offer(NarutoAbilities.CHIDORI_NAGASHI);
         return 34;
@@ -808,36 +946,40 @@ public class BossJutsuGoal extends Goal {
 
     /** Naruto: clones, spheres, and a fox he can lean on when it stops going his way. */
     private int castNaruto(LivingEntity target, double distance) {
-        int roll = this.boss.getRandom().nextInt(100);
-        if (this.boss.getHealth() < this.boss.getMaxHealth() * 0.45f && roll < 22 && pay(60f)) {
-            castKuramaCloak();
-            offer(NarutoAbilities.KURAMA_CLOAK);
-            return 130;
-        }
-        if (distance > CLOSE_RANGE) {
-            if (roll < 55 && pay(65f)) {
+        double slamRange = this.boss.isGiant() ? 7 : CLOSE_RANGE;
+        return playDuel(distance <= slamRange ? NARUTO_NEAR : NARUTO_FAR, move -> switch (move) {
+            case RASENGAN -> prepareNarutoSlam(target, slamRange);
+            case CLONES -> {
+                if (!this.boss.hasShadowCloneRoom() || !pay(45)) yield 0;
+                castMultipleShadowClones();
+                yield 50;
+            }
+            case CLONE_FEINT -> {
+                if (!pay(45)) yield 0;
+                this.sustained = Sustained.CLONE_FLURRY;
+                playCastSound(SoundEvents.PLAYER_ATTACK_STRONG, 1.2f);
+                offer(NarutoAbilities.MULTIPLE_SHADOW_CLONE);
+                yield 46;
+            }
+            case RASENSHURIKEN -> {
+                if (!pay(65)) yield 0;
                 castRasenshuriken(target);
                 offer(NarutoAbilities.RASENSHURIKEN);
-                return 80;
+                yield 62;
             }
-            pay(45f);
-            castMultipleShadowClones();
-            return 70;
-        }
-        if (roll < 50 && pay(40f)) {
-            castRasenganSlam(target);
-            offer(NarutoAbilities.RASENGAN);
-            return 40;
-        }
-        if (roll < 80 && pay(45f)) {
-            castMultipleShadowClones();
-            return 70;
-        }
-        pay(45f);
-        this.sustained = Sustained.CLONE_FLURRY;
-        playCastSound(SoundEvents.PLAYER_ATTACK_STRONG, 1.2f);
-        offer(NarutoAbilities.MULTIPLE_SHADOW_CLONE);
-        return 55;
+            default -> 0;
+        });
+    }
+
+    private int prepareNarutoSlam(LivingEntity target, double range) {
+        if (!this.boss.hasLineOfSight(target) || !pay(40)) return 0;
+        windup(Telegraph.FOCUS, target, () -> {
+            if (this.boss.distanceTo(target) <= range && this.boss.hasLineOfSight(target)) {
+                castRasenganSlam(target);
+                offer(NarutoAbilities.RASENGAN);
+            }
+        });
+        return 40;
     }
 
     /** Kage Bunshin, as real entities the player has to actually cut down. */
@@ -850,31 +992,33 @@ public class BossJutsuGoal extends Goal {
     private int castHinata(LivingEntity target, double distance) {
         int roll = this.boss.getRandom().nextInt(100);
         if (distance > CLOSE_RANGE) {
-            if (roll < 60 && pay(30f)) {
+            if (roll < 60 && distance <= 8 && this.boss.hasLineOfSight(target) && pay(30f)) {
                 castVacuumPalm(target);
                 offer(NarutoAbilities.AIR_PALM);
                 return 34;
             }
-            pay(35f);
-            castGentleFistDash(target);
-            offer(NarutoAbilities.EIGHT_TRIGRAMS_SIXTY_FOUR_PALMS);
-            return 40;
+            if (this.boss.hasLineOfSight(target) && pay(35f)) {
+                castGentleFistDash(target);
+                return 40;
+            }
+            return 12;
         }
-        if (roll < 45 && pay(55f)) {
-            this.sustained = Sustained.SIXTY_FOUR_PALMS;
-            playCastSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.6f);
+        if (roll < 45 && TrigramPalmsEvents.canStart(this.boss, target) && pay(55f)) {
+            TrigramPalmsEvents.start(this.boss, target, 1.18f);
             offer(NarutoAbilities.EIGHT_TRIGRAMS_SIXTY_FOUR_PALMS);
             return 75;
         }
-        if (roll < 80 && pay(35f)) {
-            castRotation();
+        if (roll < 80 && KaitenEvents.canStart(this.boss) && pay(35f)) {
+            KaitenEvents.start(this.boss, 7f, 15);
             offer(NarutoAbilities.EIGHT_TRIGRAMS_ROTATION);
             return 50;
         }
-        pay(30f);
-        castVacuumPalm(target);
-        offer(NarutoAbilities.AIR_PALM);
-        return 34;
+        if (this.boss.hasLineOfSight(target) && pay(30f)) {
+            castVacuumPalm(target);
+            offer(NarutoAbilities.AIR_PALM);
+            return 34;
+        }
+        return 12;
     }
 
     /** Shikamaru: he does not out-hit you, he takes your turn away. */
@@ -891,8 +1035,8 @@ public class BossJutsuGoal extends Goal {
             offer(NarutoAbilities.SHADOW_SEWING);
             return 40;
         }
-        if (roll < 40 && pay(50f)) {
-            castShadowStrangle(target);
+        if (roll < 40 && com.sekwah.narutomod.events.ShadowGripEvents.canStart(this.boss) && pay(36f)) {
+            com.sekwah.narutomod.events.ShadowGripEvents.start(this.boss, 3.7f);
             offer(NarutoAbilities.SHADOW_STRANGLE);
             return 80;
         }
@@ -940,7 +1084,7 @@ public class BossJutsuGoal extends Goal {
         int roll = this.boss.getRandom().nextInt(100);
         // The puppet is the whole character, so it is checked first at every range - a
         // puppeteer who only deploys from across the field is a puppeteer who never deploys.
-        if (roll < 30 && pay(55f)) {
+        if (roll < 30 && this.boss.hasPuppetRoom() && pay(55f)) {
             this.boss.summonPuppet(this.boss.getRandom().nextBoolean()
                     ? com.sekwah.narutomod.entity.PuppetVariant.KARASU
                     : com.sekwah.narutomod.entity.PuppetVariant.HUNDRED);
@@ -958,23 +1102,18 @@ public class BossJutsuGoal extends Goal {
 
     /** Temari: wind, and a great deal of it. Nothing she throws is subtle. */
     private int castTemari(LivingEntity target, double distance) {
-        int roll = this.boss.getRandom().nextInt(100);
-        if (distance > CLOSE_RANGE) {
-            if (roll < 55 && pay(40f)) {
-                castWindScythe(target);
-                return 50;
+        if (!pay(38f)) return 0;
+        boolean whirlwind = distance <= CLOSE_RANGE && this.boss.getRandom().nextBoolean();
+        HeroWeaponItem.showOpenState(this.boss.getMainHandItem(), this.boss.level(), 25);
+        windup(Telegraph.FOCUS, target, () -> {
+            this.boss.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+            if (whirlwind && this.boss.distanceTo(target) <= CLOSE_RANGE + 1) {
+                castCuttingWhirlwind();
+            } else {
+                GustFrontEntity.temari(this.boss, aimVector(target));
             }
-            pay(55f);
-            castCuttingWhirlwind();
-            return 75;
-        }
-        if (roll < 50 && pay(55f)) {
-            castCuttingWhirlwind();
-            return 75;
-        }
-        pay(30f);
-        castVacuumPalm(target);
-        return 35;
+        });
+        return whirlwind ? 66 : 47;
     }
 
     /** Kakuzu: a different mask for every range, and a body that will not stay broken. */
@@ -1004,21 +1143,12 @@ public class BossJutsuGoal extends Goal {
 
     /** Haku: he is never where you swung, and the needles are already in the air. */
     private int castHaku(LivingEntity target, double distance) {
-        int roll = this.boss.getRandom().nextInt(100);
-        if (distance > CLOSE_RANGE) {
-            if (roll < 55 && pay(50f)) {
-                castIceMirrors(target);
-                return 70;
-            }
-            pay(35f);
-            castThousandNeedles(target);
-            return 45;
+        if (HakuMirrorArena.active(this.boss)) return 20;
+        if (distance <= 12 && this.boss.canUseChakra(50) && this.boss.getRandom().nextInt(100) < 65) {
+            windup(Telegraph.HEAVY, target, () -> HakuMirrorArena.open(this.boss, target));
+            return 65;
         }
-        if (roll < 40 && pay(50f)) {
-            castIceMirrors(target);
-            return 70;
-        }
-        pay(35f);
+        if (!pay(35f)) return 0;
         castThousandNeedles(target);
         return 45;
     }
@@ -1086,22 +1216,13 @@ public class BossJutsuGoal extends Goal {
     /** Tenten: a scroll for every weapon ever made, and she throws all of them. */
     private int castTenten(LivingEntity target, double distance) {
         int roll = this.boss.getRandom().nextInt(100);
-        if (distance > CLOSE_RANGE) {
-            if (roll < 55 && pay(45f)) {
-                castWeaponRain(target);
-                return 65;
-            }
-            pay(30f);
-            castShurikenVolley(target);
-            return 35;
-        }
-        if (roll < 40 && pay(45f)) {
-            castWeaponRain(target);
-            return 65;
-        }
-        pay(30f);
-        castShurikenVolley(target);
-        return 35;
+        var type = distance > CLOSE_RANGE
+                ? roll < 35 ? BossWeaponThrows.Throw.HEAVY : BossWeaponThrows.Throw.VOLLEY
+                : roll < 35 ? BossWeaponThrows.Throw.GRENADE : BossWeaponThrows.Throw.KNIFE;
+        int cost = type == BossWeaponThrows.Throw.HEAVY ? 40 : 26;
+        if (!pay(cost)) return 0;
+        windup(Telegraph.FOCUS, target, () -> BossWeaponThrows.tenten(this.boss, target, type));
+        return type == BossWeaponThrows.Throw.HEAVY ? 56 : 42;
     }
 
     /** Iruka: the basics, done properly. He is the gentlest thing in the Bingo Book. */
@@ -1209,7 +1330,6 @@ public class BossJutsuGoal extends Goal {
                 SoundEvents.SAND_BREAK, SoundSource.HOSTILE, 2.0f, 0.4f);
     }
 
-    // --- Phase 20C: the Sand siblings, the second Akatsuki tier, and the Leaf's own -------
 
     private static final DustParticleOptions WIND_PALE =
             new DustParticleOptions(new Vector3f(0.82F, 0.92F, 0.88F), 1.1F);
@@ -1331,20 +1451,9 @@ public class BossJutsuGoal extends Goal {
                 SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 2.2f, 0.8f);
     }
 
-    /** Kakuzu's lightning mask. One bolt, and it does not care what you are wearing. */
     private void castLightningMask(LivingEntity target) {
-        Vec3 origin = this.boss.position().add(0, this.boss.getBbHeight() * 0.8, 0);
         Vec3 impact = target.position().add(0, target.getBbHeight() * 0.5, 0);
-        for (LivingEntity victim : victimsNear(impact, 2.5)) {
-            victim.hurt(this.boss.damageSources().mobAttack(this.boss), 14f);
-            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-        }
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBolt(serverLevel, origin, impact, 4, 0.7,
-                    NarutoParticles.LIGHTNING_GOLD);
-        }
-        this.boss.level().playSound(null, this.boss.blockPosition(),
-                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 1.2f, 1.4f);
+        GianBeamEntity.launch(this.boss, impact, 14, true);
     }
 
     /** Earth Spear: he hardens, and for a while nothing gets through. */
@@ -1379,54 +1488,6 @@ public class BossJutsuGoal extends Goal {
                 SoundEvents.LEASH_KNOT_PLACE, SoundSource.HOSTILE, 1.4f, 0.6f);
     }
 
-    /**
-     * Demonic Mirroring Ice Crystals: he steps out of one mirror and into another, and the
-     * needles arrive from wherever he is not.
-     */
-    private void castIceMirrors(LivingEntity target) {
-        if (windup(Telegraph.HEAVY, target, () -> castIceMirrors(target))) {
-            return;
-        }
-        if (!(this.boss.level() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        Vec3 centre = target.position();
-        java.util.List<com.sekwah.narutomod.entity.jutsuprojectile.IceMirrorEntity> standing =
-                this.standingMirrors(centre);
-
-        // The ring goes up once and then stands until it is broken. Re-raising it every cast
-        // would make the mirrors decoration again; leaving them up is what turns the technique
-        // into a structure the player has to dismantle.
-        if (standing.isEmpty()) {
-            standing = com.sekwah.narutomod.entity.jutsuprojectile.IceMirrorEntity
-                    .raiseRing(this.boss, centre);
-        }
-
-        // Step into one of the surviving panes, and cut once from it on the way through.
-        com.sekwah.narutomod.entity.jutsuprojectile.IceMirrorEntity into =
-                standing.get(this.boss.getRandom().nextInt(standing.size()));
-        this.boss.randomTeleport(into.getX(), into.getY(), into.getZ(), false);
-        this.boss.getLookControl().setLookAt(target, 30f, 30f);
-
-        target.invulnerableTime = 0;
-        target.hurt(this.boss.damageSources().mobAttack(this.boss), 7f);
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
-        NarutoParticles.spawnBolt(serverLevel, into.position().add(0, 1.2, 0),
-                target.position().add(0, target.getBbHeight() * 0.5, 0), 2, 0.2,
-                NarutoParticles.ICE_PALE);
-        this.boss.level().playSound(null, this.boss.blockPosition(),
-                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.6f, 1.2f);
-    }
-
-    /** This wielder's own mirrors that are still standing near a point. */
-    private java.util.List<com.sekwah.narutomod.entity.jutsuprojectile.IceMirrorEntity> standingMirrors(Vec3 centre) {
-        return this.boss.level().getEntitiesOfClass(
-                com.sekwah.narutomod.entity.jutsuprojectile.IceMirrorEntity.class,
-                new net.minecraft.world.phys.AABB(centre, centre).inflate(
-                        com.sekwah.narutomod.entity.jutsuprojectile.IceMirrorEntity.RING_RADIUS + 4.0),
-                mirror -> mirror.isAlive()
-                        && mirror.getOwnerUUID().map(this.boss.getUUID()::equals).orElse(false));
-    }
 
     /** A Thousand Flying Water Needles, frozen. A cone of them, and they all land. */
     private void castThousandNeedles(LivingEntity target) {
@@ -1572,27 +1633,6 @@ public class BossJutsuGoal extends Goal {
                 SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 2.0f, 0.8f);
     }
 
-    /** Rising Twin Dragons: the scrolls open and everything in them comes down at once. */
-    private void castWeaponRain(LivingEntity target) {
-        Vec3 centre = target.position();
-        for (LivingEntity victim : victimsNear(centre, 5.0)) {
-            for (int i = 0; i < 3; i++) {
-                victim.invulnerableTime = 0;
-                victim.hurt(this.boss.damageSources().mobAttack(this.boss), 5f);
-            }
-        }
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            for (int i = 0; i < 18; i++) {
-                double angle = this.boss.getRandom().nextDouble() * Math.PI * 2;
-                double radius = this.boss.getRandom().nextDouble() * 4.5;
-                Vec3 from = centre.add(Math.cos(angle) * radius, 8.0, Math.sin(angle) * radius);
-                NarutoParticles.spawnBolt(serverLevel, from,
-                        from.subtract(0, 8.0, 0), 1, 0.1, NarutoParticles.METAL_GRAY);
-            }
-        }
-        this.boss.level().playSound(null, this.boss.blockPosition(),
-                SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.6f, 1.3f);
-    }
 
     /** A plain volley of shuriken. Every ninja in the world can do this one. */
     private void castShurikenVolley(LivingEntity target) {
@@ -1625,55 +1665,21 @@ public class BossJutsuGoal extends Goal {
                 SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.2f, 0.7f);
     }
 
-    /** Itachi: Amaterasu — the flame entity spreads on its own from where it lands. */
     private void castBlackFlame(LivingEntity target) {
-        if (windup(Telegraph.FOCUS, target, () -> castBlackFlame(target))) {
-            return;
-        }
-        AmaterasuFireEntity fire = new AmaterasuFireEntity(this.boss.level(), this.boss,
-                target.getX(), target.getY(), target.getZ());
-        fire.setDamageMultiplier(1.2f);
-        this.boss.level().addFreshEntity(fire);
-        playCastSound(SoundEvents.WARDEN_SONIC_BOOM, 1.0f);
-    }
-
-    /** Itachi: Tsukuyomi — no damage worth speaking of, but you stop being a participant. */
-    private void castTsukuyomi(LivingEntity target) {
-        if (windup(Telegraph.GENJUTSU, target, () -> castTsukuyomi(target))) {
-            return;
-        }
-        target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 8 * 20, 0, false, false));
-        target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 12 * 20, 0, false, false));
-        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 12 * 20, 2, false, true));
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 6 * 20, 2, false, true));
-        target.hurt(this.boss.damageSources().indirectMagic(this.boss, this.boss), 6f);
-        playCastSound(SoundEvents.ELDER_GUARDIAN_CURSE, 0.7f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnRing(serverLevel, target.getEyePosition(), 1.2, 32,
-                    NarutoParticles.GENJUTSU_RED);
-            NarutoParticles.spawnBurst(serverLevel, target.position().add(0, 1.2, 0), 30, 1.0, CROW_BLACK);
-        }
+        var point = target.position().add(0, target.getBbHeight() * 0.65, 0);
+        AmaterasuFireEntity.aim(this.boss, point, 1.2f);
     }
 
     /** Itachi: a murder of crows that blinds and cuts on the way past. */
     private void castCrowMurder(LivingEntity target) {
-        target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 5 * 20, 0, false, true));
-        target.hurt(this.boss.damageSources().mobAttack(this.boss), 5f);
-        playCastSound(SoundEvents.PARROT_IMITATE_WITHER_SKELETON, 0.8f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBurst(serverLevel, target.position().add(0, 1.2, 0), 30, 1.1, CROW_BLACK);
-        }
+        var aim = target.position().subtract(this.boss.position());
+        float yaw = (float) Math.toDegrees(Math.atan2(-aim.x, aim.z));
+        com.sekwah.narutomod.events.CrowFlockEvents.start(this.boss, yaw);
     }
 
     /** Shared Uchiha staple — a real charged fireball, aimed the way a player would aim it. */
     private void castGreatFireball(LivingEntity target, int charge) {
-        Vec3 aim = aimVector(target);
-        FireballJutsuEntity fireball = new FireballJutsuEntity(this.boss, aim.x, aim.y, aim.z);
-        fireball.setChargeAmount(charge, true, 1.0f);
-        this.boss.level().addFreshEntity(fireball);
-        playCastSound(SoundEvents.BLAZE_SHOOT, 0.8f);
+        GreatFireballEntity.launch(this.boss, aimVector(target), charge, 1.25f);
     }
 
     /** Sasuke: Kirin — a branching bolt out of the sky, using the shared fractal helper. */
@@ -1681,42 +1687,13 @@ public class BossJutsuGoal extends Goal {
         if (windup(Telegraph.HEAVY, target, () -> castKirin(target))) {
             return;
         }
-        Vec3 impact = target.position();
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            Vec3 sky = impact.add(0, 40, 0);
-            NarutoParticles.spawnBolt(serverLevel, sky, impact.add(0, 1.0, 0), 5, 2.5,
-                    NarutoParticles.CHIDORI_CYAN);
-            for (int branch = 0; branch < 3; branch++) {
-                Vec3 offset = impact.add(
-                        (this.boss.getRandom().nextDouble() - 0.5) * 8,
-                        12 + this.boss.getRandom().nextDouble() * 12,
-                        (this.boss.getRandom().nextDouble() - 0.5) * 8);
-                NarutoParticles.spawnBolt(serverLevel, offset, impact.add(0, 1.0, 0), 4, 1.8,
-                        NarutoParticles.LIGHTNING_GOLD);
-            }
-            serverLevel.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y + 0.5, impact.z,
-                    4, 1.0, 0.5, 1.0, 0.0);
-        }
-        for (LivingEntity caught : nearby(impact, 3.5)) {
-            caught.hurt(this.boss.damageSources().mobAttack(this.boss), caught == target ? 22f : 12f);
-            caught.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 4 * 20, 1, false, true));
-        }
-        playCastSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f);
+        KirinStrikeEntity.mark(this.boss, target, new KirinStrikeEntity.Profile(22f, 12f, 3.5f));
     }
 
     /** Sasuke: closes the gap in a lightning-wrapped charge. */
     private void castChidoriDash(LivingEntity target) {
-        Vec3 toTarget = target.position().subtract(this.boss.position()).normalize();
-        this.boss.setDeltaMovement(toTarget.scale(1.8).add(0, 0.3, 0));
-        this.boss.hurtMarked = true;
-        target.hurt(this.boss.damageSources().mobAttack(this.boss), 15f);
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 3 * 20, 1, false, true));
-        playCastSound(SoundEvents.LIGHTNING_BOLT_IMPACT, 1.4f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBolt(serverLevel, this.boss.getEyePosition(),
-                    target.position().add(0, 1.0, 0), 4, 0.8, NarutoParticles.CHIDORI_CYAN);
-        }
+        ChidoriDashEvents.start(this.boss, target.position().subtract(this.boss.position()),
+                new ChidoriDashEvents.DamageProfile(15f, 15f, false, true));
     }
 
     /**
@@ -1739,16 +1716,7 @@ public class BossJutsuGoal extends Goal {
 
     /** Sasuke: Chidori Nagashi — current through everything touching him. */
     private void castNagashi() {
-        for (LivingEntity caught : nearby(this.boss.position(), 5.0)) {
-            caught.hurt(this.boss.damageSources().mobAttack(this.boss), 11f);
-            caught.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 4 * 20, 1, false, true));
-        }
-        playCastSound(SoundEvents.LIGHTNING_BOLT_IMPACT, 1.6f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnRing(serverLevel, this.boss.position().add(0, 1.0, 0), 4.5, 40,
-                    NarutoParticles.CHIDORI_CYAN);
-        }
+        NagashiEvents.start(this.boss, new NagashiEvents.Profile(5.0, 11f, 80, 1, false));
     }
 
     /** Madara: the fan sweep that hurls you back across the clearing. */
@@ -1762,58 +1730,6 @@ public class BossJutsuGoal extends Goal {
         if (this.boss.level() instanceof ServerLevel serverLevel) {
             NarutoParticles.spawnRing(serverLevel, this.boss.position().add(0, 1.0, 0), 3.0, 30,
                     ParticleTypes.CLOUD);
-        }
-    }
-
-    /** Madara: once the shell is up, the shell is the weapon. */
-    private void castSusanooSweep() {
-        if (windup(Telegraph.HEAVY, this.boss.getTarget(), () -> castSusanooSweep())) {
-            return;
-        }
-        for (LivingEntity caught : nearby(this.boss.position(), 7.0)) {
-            caught.hurt(this.boss.damageSources().mobAttack(this.boss), 18f);
-            Vec3 push = caught.position().subtract(this.boss.position()).normalize().scale(1.4).add(0, 0.5, 0);
-            caught.setDeltaMovement(caught.getDeltaMovement().add(push));
-            caught.hurtMarked = true;
-        }
-        playCastSound(SoundEvents.WITHER_BREAK_BLOCK, 0.6f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnRing(serverLevel, this.boss.position().add(0, 1.5, 0), 6.5, 48,
-                    NarutoParticles.SHARINGAN_RED);
-        }
-    }
-
-    /** Shisui: Kotoamatsukami — everything that makes you dangerous, switched off. */
-    private void castKotoamatsukami(LivingEntity target) {
-        if (windup(Telegraph.GENJUTSU, target, () -> castKotoamatsukami(target))) {
-            return;
-        }
-        target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 10 * 20, 0, false, false));
-        target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 15 * 20, 0, false, false));
-        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 15 * 20, 2, false, true));
-        target.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 15 * 20, 2, false, true));
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 8 * 20, 2, false, true));
-        playCastSound(SoundEvents.EVOKER_CAST_SPELL, 0.6f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnRing(serverLevel, target.getEyePosition(), 1.0, 28,
-                    NarutoParticles.GENJUTSU_RED);
-            NarutoParticles.spawnSpiral(serverLevel, target.position(), 1.4, 0.12, 24,
-                    NarutoParticles.SHARINGAN_RED);
-        }
-    }
-
-    /** Obito: goes intangible for a moment and comes back healed. */
-    private void castIntangible() {
-        this.boss.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 4 * 20, 3, false, true));
-        this.boss.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 4 * 20, 1, false, true));
-        this.boss.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 6 * 20, 1, false, true));
-        playCastSound(SoundEvents.SHULKER_TELEPORT, 0.6f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnSpiral(serverLevel, this.boss.position(), 1.0, 0.15, 20,
-                    NarutoParticles.SHARINGAN_RED);
         }
     }
 
@@ -1912,14 +1828,13 @@ public class BossJutsuGoal extends Goal {
         }
     }
 
-    /** Zabuza: a single heavy water round rather than a volley. */
     private void castWaterDragon(LivingEntity target) {
-        Vec3 aim = aimVector(target);
-        WaterBulletJutsuEntity bullet = new WaterBulletJutsuEntity(this.boss, aim.x, aim.y, aim.z);
-        bullet.setDamageMultiplier(1.6f);
-        bullet.setYRot(this.boss.getYRot() - 180);
-        this.boss.level().addFreshEntity(bullet);
-        playCastSound(SoundEvents.DOLPHIN_ATTACK, 0.6f);
+        ChakraDragonEntity.launchWater(this.boss,
+                target.position().add(0, target.getBbHeight() * 0.5, 0), 11.2f);
+    }
+
+    private void castSharkVolleyRound(LivingEntity target) {
+        WaterShotEntity.launch(this.boss, aimVector(target), 1.6f, true);
     }
 
     /** Hidan: his own blood pays for it, so it hurts you regardless of your armour. */
@@ -1993,20 +1908,7 @@ public class BossJutsuGoal extends Goal {
 
     /** Hidan: the scythe is on a cable — distance is not the escape you thought it was. */
     private void castScytheReach(LivingEntity target) {
-        target.hurt(this.boss.damageSources().mobAttack(this.boss), 12f);
-        // The cut is what gives him the blood the ritual needs. Land it and he can curse you;
-        // avoid it and he cannot, which is the whole counterplay the technique is supposed to
-        // have and previously did not.
-        markCurseVictim(target);
-        Vec3 pull = this.boss.position().subtract(target.position()).normalize().scale(1.2).add(0, 0.35, 0);
-        target.setDeltaMovement(target.getDeltaMovement().add(pull));
-        target.hurtMarked = true;
-        playCastSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.6f);
-
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBolt(serverLevel, this.boss.getEyePosition(),
-                    target.position().add(0, 1.0, 0), 2, 0.25, NarutoParticles.METAL_GRAY);
-        }
+        windup(Telegraph.FOCUS, target, () -> BossWeaponThrows.scythe(this.boss, target, this::markCurseVictim));
     }
 
     /** Deidara: C2, one large sculpture rather than a handful of small ones. */
@@ -2056,7 +1958,6 @@ public class BossJutsuGoal extends Goal {
         }
     }
 
-    // --- Hashirama ---------------------------------------------------------------
 
     /** Roots tear up under the target, hold them, and keep grinding. */
     private void castWoodSurge(LivingEntity target) {
@@ -2088,26 +1989,40 @@ public class BossJutsuGoal extends Goal {
         }
     }
 
-    // --- Nagato ------------------------------------------------------------------
 
     /** Shinra Tensei: everything near him stops being near him. */
     private void castShinraTensei() {
         if (windup(Telegraph.HEAVY, this.boss.getTarget(), () -> castShinraTensei())) {
             return;
         }
-        for (LivingEntity caught : nearby(this.boss.position(), 9.0)) {
-            caught.hurt(this.boss.damageSources().mobAttack(this.boss), 16f);
-            Vec3 push = caught.position().subtract(this.boss.position()).normalize().scale(3.0).add(0, 0.8, 0);
-            caught.setDeltaMovement(push);
-            caught.hurtMarked = true;
-        }
+        this.devaPushCenter = this.boss.position();
+        this.devaPushContacts.clear();
+        this.sustained = Sustained.DEVA_PUSH;
         playCastSound(SoundEvents.GENERIC_EXPLODE, 0.5f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            for (int ring = 1; ring <= 4; ring++) {
-                NarutoParticles.spawnRing(serverLevel, this.boss.position().add(0, 1.0, 0),
-                        ring * 2.2, 34, ParticleTypes.CLOUD);
+        if (this.boss.level() instanceof ServerLevel level) {
+            var center = this.devaPushCenter.add(0, .45, 0);
+            PacketHandler.sendNear(new ShinraWavePacket(level.dimension().location(), this.boss.getId(),
+                    ShinraWave.Mode.PULSE, center), level, center, 43);
+        }
+    }
+
+    private void stepDevaPush() {
+        Vec3 center = this.devaPushCenter;
+        double previous = ShinraWave.radius(this.sustainedTicks - 1);
+        double radius = ShinraWave.radius(this.sustainedTicks);
+        for (LivingEntity caught : nearby(center, radius)) {
+            double distance = caught.position().distanceTo(center);
+            double power = ShinraWave.falloff(distance);
+            if (power <= 0 || !ShinraWave.touches(distance, previous, radius) || !this.boss.hasLineOfSight(caught)
+                    || caught.isSpectator() || this.boss.isAlliedTo(caught) || !this.devaPushContacts.add(caught.getUUID())) continue;
+            if (caught.hurt(this.boss.damageSources().mobAttack(this.boss), (float) (14 * power))) {
+                Vec3 push = ShinraWave.impulse(center, caught.position(), this.boss.getLookAngle(), false,
+                        caught.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+                caught.setDeltaMovement(push);
+                caught.hurtMarked = true;
             }
         }
+        if (this.sustainedTicks >= ShinraWave.EXPAND) this.sustained = null;
     }
 
     /**
@@ -2129,67 +2044,37 @@ public class BossJutsuGoal extends Goal {
     /** How far around the caster counts as "there is already a core here". */
     private static final double CHIBAKU_EXCLUSION = 160.0;
 
-    /** Chibaku Tensei: a core drops and everything is dragged into it. */
-    private void castChibakuTensei(LivingEntity target) {
-        if (windup(Telegraph.HEAVY, target, () -> castChibakuTensei(target))) {
-            return;
-        }
-        // A real core now, rather than one frame of pull and a puff of particles: it rises,
-        // hangs for eight seconds dragging everything toward it, and then comes down. The
-        // entity owns all of that, so the player's version and Nagato's are the same thing.
+    private int startDevaCore(LivingEntity target, double distance) {
+        if (distance < 5 || distance > 22 || this.boss.signatureSpent() || !this.boss.isFinalCombatPhase()
+                || !(this.boss.level() instanceof ServerLevel level)) return 0;
         Vec3 origin = target.position().add(0, 3.0, 0);
+        if (!canReleaseCore(level, origin) || !pay(85)) return 0;
+        NarutoParticles.spawnSpiral(level, origin, 4, -.25, 40, NarutoParticles.SHADOW_PURPLE);
+        windup(Telegraph.HEAVY, target, () -> releaseDevaCore(level, origin));
+        return 85;
+    }
 
-        // One core at a time. Nothing stopped Nagato casting again while the last one was
-        // still hanging, and each core scans a 128-block radius every few ticks and tears up
-        // ground - so a long fight stacked several of them and the region got both unplayable
-        // and expensive. A technique that reshapes the landscape may not be spammed.
-        if (!this.boss.level().getEntitiesOfClass(
-                com.sekwah.narutomod.entity.jutsuprojectile.ChibakuTenseiEntity.class,
-                this.boss.getBoundingBox().inflate(CHIBAKU_EXCLUSION),
-                core -> core.isAlive()).isEmpty()) {
-            return;
-        }
+    private boolean canReleaseCore(ServerLevel level, Vec3 origin) {
+        return ChibakuTenseiEntity.canFormAbove(level, origin)
+                && level.getEntitiesOfClass(ChibakuTenseiEntity.class,
+                        this.boss.getBoundingBox().inflate(CHIBAKU_EXCLUSION), ChibakuTenseiEntity::isAlive).isEmpty();
+    }
 
-        this.boss.level().addFreshEntity(
-                new com.sekwah.narutomod.entity.jutsuprojectile.ChibakuTenseiEntity(this.boss, origin));
+    private void releaseDevaCore(ServerLevel level, Vec3 origin) {
+        if (!canReleaseCore(level, origin) || !level.addFreshEntity(new ChibakuTenseiEntity(this.boss, origin))) return;
+        this.boss.spendSignature();
+        offer(NarutoAbilities.CHIBAKU_TENSEI);
         playCastSound(SoundEvents.END_PORTAL_SPAWN, 1.3f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnSpiral(serverLevel, origin, 4.0, -0.25, 40, NarutoParticles.SHADOW_PURPLE);
-        }
     }
 
-    /** Preta Path: for a few seconds, hitting him feeds him. */
-    private void castPretaAbsorb() {
-        this.boss.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 6 * 20, 3, false, true));
-        this.boss.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 6 * 20, 2, false, true));
-        playCastSound(SoundEvents.ENCHANTMENT_TABLE_USE, 0.6f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnRing(serverLevel, this.boss.position().add(0, 1.0, 0), 1.8, 28,
-                    NarutoParticles.SHADOW_PURPLE);
-        }
-    }
-
-    // --- Naruto ------------------------------------------------------------------
 
     /** A thrown Rasenshuriken: wide, shredding, and it does not care about armour. */
     private void castRasenshuriken(LivingEntity target) {
         if (windup(Telegraph.HEAVY, target, () -> castRasenshuriken(target))) {
             return;
         }
-        Vec3 impact = target.position().add(0, 1.0, 0);
-        for (LivingEntity caught : nearby(impact, 5.0)) {
-            caught.hurt(this.boss.damageSources().indirectMagic(this.boss, this.boss), 20f);
-            caught.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 10 * 20, 2, false, true));
-            caught.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 6 * 20, 1, false, true));
-        }
-        playCastSound(SoundEvents.PHANTOM_SWOOP, 0.7f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBolt(serverLevel, this.boss.getEyePosition(), impact, 3, 0.4,
-                    NarutoParticles.RASENGAN_BLUE);
-            for (int ring = 1; ring <= 3; ring++) {
-                NarutoParticles.spawnRing(serverLevel, impact, ring * 1.7, 32, NarutoParticles.ROTATION_WHITE);
-            }
-        }
+        RasenshurikenEntity.form(this.boss, target.position().add(0, target.getBbHeight() * 0.63, 0)
+                .subtract(this.boss.getEyePosition()), 1.0f, true);
     }
 
     /** A Rasengan driven into the chest, with the grinding knockback that goes with it. */
@@ -2205,32 +2090,11 @@ public class BossJutsuGoal extends Goal {
         }
     }
 
-    /** The fox's chakra: faster, stronger, and it stops the fight going the wrong way. */
-    private void castKuramaCloak() {
-        this.boss.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 20, 2, false, true));
-        this.boss.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 20 * 20, 1, false, true));
-        this.boss.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 20, 1, false, true));
-        this.boss.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20 * 20, 1, false, true));
-        playCastSound(SoundEvents.ENDER_DRAGON_GROWL, 1.4f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnSpiral(serverLevel, this.boss.position(), 1.6, 0.2, 34,
-                    NarutoParticles.KURAMA_ORANGE);
-        }
-    }
 
-    // --- Hinata ------------------------------------------------------------------
-
-    /** Hakke Kusho: a palm thrust that arrives as compressed air a dozen blocks away. */
     private void castVacuumPalm(LivingEntity target) {
-        target.hurt(this.boss.damageSources().indirectMagic(this.boss, this.boss), 11f);
-        Vec3 push = target.position().subtract(this.boss.position()).normalize().scale(1.8).add(0, 0.35, 0);
-        target.setDeltaMovement(target.getDeltaMovement().add(push));
-        target.hurtMarked = true;
-        playCastSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.3f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBolt(serverLevel, this.boss.getEyePosition(),
-                    target.position().add(0, 1.0, 0), 2, 0.3, NarutoParticles.ROTATION_WHITE);
-        }
+        Vec3 center = target.position().add(0, target.getBbHeight() * 0.53, 0);
+        Vec3 shoulder = this.boss.position().add(0, this.boss.getBbHeight() * 0.66, 0);
+        GustFrontEntity.palm(this.boss, center.subtract(shoulder), 1, true);
     }
 
     /** Closes the gap the way a Hyuga does: instantly, and already inside your guard. */
@@ -2238,89 +2102,15 @@ public class BossJutsuGoal extends Goal {
         Vec3 toTarget = target.position().subtract(this.boss.position()).normalize();
         this.boss.setDeltaMovement(toTarget.scale(1.7).add(0, 0.3, 0));
         this.boss.hurtMarked = true;
-        gentleFistHit(target, 8f);
     }
 
-    /** Kaiten: he spins, and everything touching him leaves. */
-    private void castRotation() {
-        for (LivingEntity caught : nearby(this.boss.position(), 5.0)) {
-            caught.hurt(this.boss.damageSources().mobAttack(this.boss), 10f);
-            Vec3 push = caught.position().subtract(this.boss.position()).normalize().scale(2.2).add(0, 0.5, 0);
-            caught.setDeltaMovement(push);
-            caught.hurtMarked = true;
-        }
-        playCastSound(SoundEvents.ELYTRA_FLYING, 1.6f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            for (int ring = 1; ring <= 3; ring++) {
-                NarutoParticles.spawnRing(serverLevel, this.boss.position().add(0, ring * 0.6, 0),
-                        4.0, 36, NarutoParticles.ROTATION_WHITE);
-            }
-        }
-    }
-
-    /**
-     * One Gentle Fist strike. Magic damage on purpose: the whole point of the style is that
-     * it goes through armour to the chakra network, so routing it through the normal
-     * armour-reduced melee path would be exactly backwards.
-     */
-    private void gentleFistHit(LivingEntity target, float damage) {
-        target.hurt(this.boss.damageSources().indirectMagic(this.boss, this.boss), damage);
-        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 6 * 20, 1, false, true));
-        target.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 6 * 20, 1, false, true));
-        playCastSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.5f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBurst(serverLevel, target.position().add(0, 1.1, 0), 12, 0.5,
-                    NarutoParticles.ROTATION_WHITE);
-        }
-    }
-
-    // --- Shikamaru ---------------------------------------------------------------
-
-    /** Shadow Possession: you are still alive, you simply do not get to move. */
     private void castShadowBind(LivingEntity target) {
-        if (windup(Telegraph.FOCUS, target, () -> castShadowBind(target))) {
-            return;
-        }
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 6 * 20, 6, false, true));
-        target.addEffect(new MobEffectInstance(MobEffects.JUMP, 6 * 20, 128, false, false));
-        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 6 * 20, 2, false, true));
-        target.setDeltaMovement(0, target.getDeltaMovement().y, 0);
-        target.hurtMarked = true;
-        playCastSound(SoundEvents.SCULK_BLOCK_CHARGE, 0.8f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBolt(serverLevel, this.boss.position(), target.position(), 2, 0.15,
-                    NarutoParticles.SHADOW_PURPLE);
-            NarutoParticles.spawnRing(serverLevel, target.position(), 1.0, 20, NarutoParticles.SHADOW_PURPLE);
-        }
+        com.sekwah.narutomod.events.ShadowTetherEvents.start(this.boss, target.position().subtract(this.boss.position()), 15, target);
     }
 
-    /** Shadow Sewing: the shadow sharpens and comes up through the floor. */
     private void castShadowSewing(LivingEntity target) {
-        target.hurt(this.boss.damageSources().indirectMagic(this.boss, this.boss), 13f);
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 4 * 20, 2, false, true));
-        playCastSound(SoundEvents.SCULK_SHRIEKER_SHRIEK, 1.4f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBurst(serverLevel, target.position(), 22, 0.9, NarutoParticles.SHADOW_PURPLE);
-        }
+        com.sekwah.narutomod.events.ShadowSewingEvents.start(this.boss, 11, 13, target);
     }
-
-    /** Shadow Strangle: it reaches the throat and stays there. */
-    private void castShadowStrangle(LivingEntity target) {
-        if (windup(Telegraph.FOCUS, target, () -> castShadowStrangle(target))) {
-            return;
-        }
-        target.addEffect(new MobEffectInstance(MobEffects.WITHER, 8 * 20, 2, false, true));
-        target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 5 * 20, 0, false, false));
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 8 * 20, 3, false, true));
-        target.hurt(this.boss.damageSources().indirectMagic(this.boss, this.boss), 8f);
-        playCastSound(SoundEvents.WARDEN_HEARTBEAT, 0.7f);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnSpiral(serverLevel, target.position(), 0.9, 0.16, 22,
-                    NarutoParticles.SHADOW_PURPLE);
-        }
-    }
-
-    // ------------------------------------------------------------------ sustained steps
 
     /** Deidara: a detonation every few ticks, walking in from short of the target. */
     private void stepClayBarrage(LivingEntity target) {
@@ -2352,51 +2142,25 @@ public class BossJutsuGoal extends Goal {
         }
         double angle = this.boss.getRandom().nextDouble() * Math.PI * 2;
         Vec3 spot = target.position().add(Math.cos(angle) * 1.8, 0, Math.sin(angle) * 1.8);
-        if (this.boss.level() instanceof ServerLevel serverLevel) {
-            NarutoParticles.spawnBurst(serverLevel, this.boss.position().add(0, 1.0, 0), 12, 0.5,
-                    NarutoParticles.ROTATION_WHITE);
-        }
-        teleportSafely(spot.x, target.getY(), spot.z);
-        target.hurt(this.boss.damageSources().mobAttack(this.boss), 7f);
-        playCastSound(SoundEvents.ENDERMAN_TELEPORT, 1.5f);
+        FlickerEvents.start(this.boss, spot.subtract(this.boss.position()), () -> {
+            if (target.isAlive() && target.level() == this.boss.level() && this.boss.distanceToSqr(target) <= 3.4 * 3.4
+                    && this.boss.hasLineOfSight(target)) {
+                target.hurt(this.boss.damageSources().mobAttack(this.boss), 7f);
+            }
+        });
 
         if (++this.sustainedStep >= 5) {
             this.sustained = null;
         }
     }
 
-    /** Madara: a line of fire dragged sideways across the target's ground. */
-    private void stepFireWave(LivingEntity target) {
-        if (this.sustainedTicks % 3 != 0) {
-            return;
-        }
-        Vec3 direction = target.position().subtract(this.boss.position()).normalize();
-        Vec3 side = new Vec3(-direction.z, 0, direction.x);
-        double sweep = (this.sustainedStep - 3) * 1.6;
-        for (int step = 2; step <= 10; step++) {
-            Vec3 point = this.boss.position().add(direction.scale(step)).add(side.scale(sweep)).add(0, 0.4, 0);
-            if (this.boss.level() instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(ParticleTypes.FLAME, point.x, point.y, point.z,
-                        5, 0.35, 0.35, 0.35, 0.02);
-            }
-            for (LivingEntity caught : nearby(point, 1.6)) {
-                caught.hurt(this.boss.damageSources().mobAttack(this.boss), 5f);
-                caught.setSecondsOnFire(5);
-            }
-        }
-        playCastSound(SoundEvents.BLAZE_SHOOT, 0.5f);
-
-        if (++this.sustainedStep >= 7) {
-            this.sustained = null;
-        }
-    }
 
     /** Kisame: three sharks, one after another, so dodging the first is not enough. */
     private void stepSharkVolley(LivingEntity target) {
         if (this.sustainedTicks % 8 != 0) {
             return;
         }
-        castWaterDragon(target);
+        castSharkVolleyRound(target);
         if (++this.sustainedStep >= 3) {
             this.sustained = null;
         }
@@ -2420,26 +2184,6 @@ public class BossJutsuGoal extends Goal {
         }
     }
 
-    /**
-     * Hinata: the Eight Trigrams sequence, and it doubles the way the count does - two
-     * palms, then four, then eight. Each strike bypasses armour and shaves the target's
-     * ability to fight back rather than simply their health.
-     */
-    private void stepSixtyFourPalms(LivingEntity target) {
-        if (this.sustainedTicks % 3 != 0) {
-            return;
-        }
-        if (this.boss.distanceTo(target) > 4.5) {
-            this.sustained = null; // they broke away; the sequence cannot follow
-            return;
-        }
-        // Later palms in the sequence land harder, matching the two-four-eight escalation.
-        float damage = 4f + this.sustainedStep * 0.7f;
-        gentleFistHit(target, damage);
-        if (++this.sustainedStep >= 12) {
-            this.sustained = null;
-        }
-    }
 
     /** Naruto: clones pile in one after another from wherever they happen to be. */
     private void stepCloneFlurry(LivingEntity target) {

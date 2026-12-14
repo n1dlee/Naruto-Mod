@@ -12,6 +12,9 @@ import com.sekwah.narutomod.network.c2s.ServerAbilityChannelPacket;
 import com.sekwah.narutomod.network.c2s.ServerJutsuCastingPacket;
 import com.sekwah.narutomod.network.c2s.ServerScrollAdjustPacket;
 import com.sekwah.narutomod.network.c2s.ServerWallWalkDetachPacket;
+import com.sekwah.narutomod.network.c2s.ServerWallWalkInputPacket;
+import com.sekwah.narutomod.util.SurfaceWalkFrame;
+import com.sekwah.narutomod.util.SurfaceWalkInput;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -216,6 +219,7 @@ public class NarutoKeyHandler {
             HIRAISHIN_KEY.update();
         }
         handleWallWalkJumpDetach();
+        if (event.phase == TickEvent.Phase.END) sendWallWalkInput();
     }
 
     /**
@@ -235,8 +239,7 @@ public class NarutoKeyHandler {
         }
         mc.player.getCapability(NinjaCapabilityHandler.NINJA_DATA).ifPresent(ninjaData -> {
             boolean transformed = ninjaData.isSusanooActive() || ninjaData.isKuramaCloakActive();
-            boolean rasenganHeld = ninjaData.isRasenganHeld();
-            if (!transformed && !rasenganHeld) {
+            if (!transformed) {
                 return;
             }
             event.setCanceled(true);
@@ -260,12 +263,27 @@ public class NarutoKeyHandler {
             return;
         }
         mc.player.getCapability(NinjaCapabilityHandler.NINJA_DATA).ifPresent(ninjaData -> {
-            if (ninjaData.isWallWalkAttached()) {
+            if (ninjaData.isWallWalkAttached() && ninjaData.getWallWalkDirection() != null) {
+                var face = ninjaData.getWallWalkDirection();
                 ninjaData.setWallWalkDetachTicks(14);
+                mc.player.setNoGravity(false);
+                mc.player.setDeltaMovement(SurfaceWalkFrame.detach(face, mc.player.getDeltaMovement()));
                 PacketHandler.sendToServer(new ServerWallWalkDetachPacket());
                 wallWalkJumpConsumed = true;
             }
         });
+    }
+
+    private static void sendWallWalkInput() {
+        var player = Minecraft.getInstance().player;
+        if (player == null || player.tickCount % 3 != 0 || player.isSpectator()) return;
+        boolean enabled = player.getCapability(NinjaCapabilityHandler.NINJA_DATA)
+                .map(data -> data.isNinjaModeEnabled() && data.getToggleAbilityData().getAbilitiesHashSet()
+                        .contains(NarutoAbilities.WATER_WALK.getId())).orElse(false);
+        if (enabled) {
+            PacketHandler.sendToServer(new ServerWallWalkInputPacket(SurfaceWalkInput.axis(player.input.forwardImpulse),
+                    SurfaceWalkInput.axis(player.input.leftImpulse)));
+        }
     }
 
     private static void checkCharging(KeyBindingTickHeld currentKey, boolean isHoldingLastKey) {

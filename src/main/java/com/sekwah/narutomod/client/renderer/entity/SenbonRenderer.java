@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import com.sekwah.narutomod.entity.projectile.SenbonEntity;
+import com.sekwah.narutomod.client.renderer.BijuWeaponVfx;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.ArrowRenderer;
@@ -22,6 +23,9 @@ public class SenbonRenderer extends ArrowRenderer<SenbonEntity> {
 
    @Override
    public void render(SenbonEntity entityIn, float entityYaw, float partialTicks, PoseStack matrixStackIn, MultiBufferSource bufferIn, int packedLightIn) {
+      if (entityIn.poisoned()) {
+         BijuWeaponVfx.poisonNeedle(matrixStackIn.last().pose(), bufferIn, entityIn.getDeltaMovement());
+      }
       matrixStackIn.pushPose();
       matrixStackIn.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, entityIn.yRotO, entityIn.getYRot()) - 90.0F));
       matrixStackIn.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partialTicks, entityIn.xRotO, entityIn.getXRot())));

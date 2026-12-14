@@ -19,6 +19,7 @@ import com.sekwah.narutomod.item.NarutoItems;
 import com.sekwah.narutomod.network.PacketHandler;
 import com.sekwah.narutomod.registries.NarutoRegistries;
 import com.sekwah.narutomod.sounds.NarutoSounds;
+import com.sekwah.narutomod.world.LandmarkStructures;
 import com.sekwah.sekclib.capabilitysync.capabilitysync.RegisterCapabilitySyncEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
@@ -66,6 +67,8 @@ public class NarutoMod {
         NarutoEntities.register(eventBus);
         NarutoAbilities.register(eventBus);
         NarutoGameEvents.register(eventBus);
+        com.sekwah.narutomod.world.NinjaPopulation.register(eventBus);
+        LandmarkStructures.register(eventBus);
         NarutoCreativeTabs.register(eventBus);
 
         DistExecutor.safeCallWhenOn(Dist.CLIENT, () -> NarutoInGameGUI::new);

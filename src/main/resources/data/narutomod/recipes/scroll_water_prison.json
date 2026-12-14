@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "narutomod:scroll_water_bullet"
+    },
+    {
+      "item": "minecraft:glass"
+    },
+    {
+      "item": "minecraft:nautilus_shell"
+    }
+  ],
+  "result": {
+    "item": "narutomod:scroll_water_prison"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "texture": [64,64],
+  "parts": {
+    "biped_head": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[[0,0,-4,-8,-4,8,8,8,0.4,false]]},
+    "headwear": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "biped_hat": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "collar": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "biped_body": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "shirt": {"parent":"biped_body","pos":[0,24,0],"rot":[0,0,0],"boxes":[[16,16,-4,-24,-2,8,12,4,0.1,false]]},
+    "vest": {"parent":"biped_body","pos":[0,0,0],"rot":[0,0,0],"boxes":[[40,32,-4,0,-2,8,12,4,0.35,false],[16,32,-4,0,-2,8,12,4,0.5,false],[52,0,0.1,8.3,1.75,4,4,2,-0.5,false]]},
+    "vestGroup": {"parent":"vest","pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "part1": {"parent":"vestGroup","pos":[0,10.75,-2.35],"rot":[-0.2793,0,0],"boxes":[[24,52,-4,0.5,0.5,8,8,4,0.5,false]]},
+    "part2": {"parent":"vestGroup","pos":[0,10.75,2.35],"rot":[0.2793,0,0],"boxes":[[0,52,-4,0.5,-4.5,8,8,4,0.5,false]]},
+    "biped_right_arm": {"parent":null,"pos":[-5,2,0],"rot":[0,0,0],"boxes":[]},
+    "shirtRightArm": {"parent":"biped_right_arm","pos":[5,22,0],"rot":[0,0,0],"boxes":[[40,16,-8,-24,-2,4,12,4,0.1,false]]},
+    "rightArmVestLayer": {"parent":"biped_right_arm","pos":[5,22,0],"rot":[0,0,0],"boxes":[[49,48,-7,-24,-2,3,12,4,0.35,true]]},
+    "rightShoulder": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "biped_left_arm": {"parent":null,"pos":[5,2,0],"rot":[0,0,0],"boxes":[]},
+    "shirtLeftArm": {"parent":"biped_left_arm","pos":[-5,22,0],"rot":[0,0,0],"boxes":[[40,16,4,-24,-2,4,12,4,0.1,true]]},
+    "leftArmVestLayer": {"parent":"biped_left_arm","pos":[1,4,0],"rot":[0,0,0],"boxes":[[49,48,-2,-6,-2,3,12,4,0.35,false]]},
+    "leftShoulder": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "biped_right_leg": {"parent":null,"pos":[-1.9,12,0],"rot":[0,0,0],"boxes":[[0,16,-2,0,-2,4,12,4,0.1,true]]},
+    "rightLegLayer": {"parent":"biped_right_leg","pos":[0,0,0],"rot":[0,0,0],"boxes":[[0,32,-2,0,-2,4,12,4,0.3,false],[0,0,-2.85,1,-1,1,4,2,0,false]]},
+    "stoneCloth": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "rightLegPad": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "biped_left_leg": {"parent":null,"pos":[1.9,12,0],"rot":[0,0,0],"boxes":[[0,16,-2,0,-2,4,12,4,0.1,false]]},
+    "leftLegLayer": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]},
+    "leftLegPad": {"parent":null,"pos":[0,0,0],"rot":[0,0,0],"boxes":[]}
+  }
+}

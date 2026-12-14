@@ -26,6 +26,7 @@ public class NarutoResourceManager extends BlockEntityWithoutLevelRenderer {
 
     public void onResourceManagerReload(ResourceManager resourceManager) {
         EntityModelSet modelSet = Minecraft.getInstance().getEntityModels();
+        LegacyOutfitLayers.bind(modelSet);
 
         ((NarutoArmorItem) NarutoItems.RED_ANBU_MASK.get())
                 .setArmorModel(new AnbuMaskModel(modelSet.bakeLayer(AnbuMaskModel.LAYER_LOCATION)))
@@ -56,18 +57,30 @@ public class NarutoResourceManager extends BlockEntityWithoutLevelRenderer {
                 .setArmorModel(new AnbuArmorModel(modelSet.bakeLayer(AnbuArmorModel.LAYER_LOCATION)))
                 .setArmorTexture("textures/models/armor/anbu_armor.png");
 
+        ((NarutoArmorItem) NarutoItems.ANBU_FIELD_CLOAK.get())
+                .setArmorModel(new AnbuFieldCloakModel(modelSet.bakeLayer(AnbuFieldCloakModel.LAYER_LOCATION)))
+                .setArmorTexture("textures/robe_hood.png");
+        ((NarutoArmorItem) NarutoItems.OBITO_WAR_MASK.get())
+                .setArmorModel(new ObitoWarMaskModel(modelSet.bakeLayer(ObitoWarMaskModel.LAYER_LOCATION)))
+                .setArmorTexture("textures/mask_obito3.png");
+
+        setKageHat(modelSet, NarutoItems.HOKAGE_HAT, "hokage");
+        setKageHat(modelSet, NarutoItems.KAZEKAGE_HAT, "kazekage");
+        setKageHat(modelSet, NarutoItems.MIZUKAGE_HAT, "mizukage");
+        setKageHat(modelSet, NarutoItems.RAIKAGE_HAT, "raikage");
+        setKageHat(modelSet, NarutoItems.TSUCHIKAGE_HAT, "tsuchikage");
+
         ((NarutoArmorItem) NarutoItems.AKATSUKI_CLOAK.get())
                 .setArmorModel(new AkatsukiCloakModel(modelSet.bakeLayer(AkatsukiCloakModel.LAYER_LOCATION)))
                 .setArmorTexture("textures/models/armor/akatsuki_cloak.png");
 
-        // Leaf Village and Senju cloaks reuse the Akatsuki cloak geometry with a different texture
         ((NarutoArmorItem) NarutoItems.LEAF_CLOAK.get())
                 .setArmorModel(new AkatsukiCloakModel(modelSet.bakeLayer(AkatsukiCloakModel.LAYER_LOCATION)))
                 .setArmorTexture("textures/models/armor/leaf_cloak.png");
 
         ((NarutoArmorItem) NarutoItems.SENJU_CLOAK.get())
-                .setArmorModel(new AkatsukiCloakModel(modelSet.bakeLayer(AkatsukiCloakModel.LAYER_LOCATION)))
-                .setArmorTexture("textures/models/armor/senju_cloak.png");
+                .setArmorModel(new AnbuFieldCloakModel(modelSet.bakeLayer(AnbuFieldCloakModel.SENJU_LAYER)))
+                .setArmorTexture("textures/blocks/gear/senju_field_cloth.png");
 
         setHeadbandRenderer(modelSet, NarutoItems.HEADBAND_BLUE, "textures/models/armor/headband/headband_blue_blank.png");
         setHeadbandRenderer(modelSet, NarutoItems.HEADBAND_BLACK, "textures/models/armor/headband/headband_black_blank.png");
@@ -96,6 +109,11 @@ public class NarutoResourceManager extends BlockEntityWithoutLevelRenderer {
         setHeadbandRenderer(modelSet, NarutoItems.HEADBAND_PRIDE, "textures/models/armor/headband/headband_pride.png");
         setHeadbandRenderer(modelSet, NarutoItems.HEADBAND_YOUTUBE, "textures/models/armor/headband/headband_youtube.png");
         setHeadbandRenderer(modelSet, NarutoItems.HEADBAND_LAVA, "textures/models/armor/headband/headband_lavavillage.png");
+    }
+
+    private static void setKageHat(EntityModelSet models, RegistryObject<Item> item, String rank) {
+        ((NarutoArmorItem) item.get()).setArmorModel(new KageHatModel(models.bakeLayer(KageHatModel.LAYER_LOCATION)))
+                .setArmorTexture("textures/robe_" + rank + ".png");
     }
 
     private void setHeadbandRenderer(EntityModelSet modelSet, RegistryObject<Item> item, String texture) {

@@ -1,0 +1,31 @@
+{
+  "template": "narutomod:landmarks/hidden_leaf_market",
+  "size": [
+    46,
+    34,
+    38
+  ],
+  "origin": "ShinobiCraftMap-PT-BR 1ronkk — local user copy, 1.20.1, xyz 476 80 -1228",
+  "anchors": {
+    "entrance": [
+      22,
+      8,
+      2
+    ],
+    "street": [
+      22,
+      9,
+      20
+    ],
+    "weapon_shop_sign": [
+      19,
+      11,
+      11
+    ],
+    "jutsu_shop_sign": [
+      18,
+      13,
+      25
+    ]
+  }
+}

@@ -38,7 +38,7 @@ public class FumaShurikenEntity extends ShurikenEntity {
             return;
         }
 
-        if (!this.returning && !this.inGround && this.getRotateTicks() >= OUTBOUND_TICKS) {
+        if (!this.returning && !this.inGround && this.tickCount >= OUTBOUND_TICKS) {
             this.returning = true;
         }
 

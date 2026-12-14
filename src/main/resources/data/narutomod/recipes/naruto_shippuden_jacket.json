@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "F F",
+    "FDF",
+    "FFF"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:orange_dye"
+    },
+    "F": {
+      "item": "narutomod:fabric"
+    }
+  },
+  "result": {
+    "item": "narutomod:naruto_shippuden_jacket",
+    "count": 1
+  }
+}

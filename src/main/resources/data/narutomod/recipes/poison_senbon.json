@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "minecraft:poisonous_potato" },
+    { "item": "narutomod:senbon" },
+    { "item": "narutomod:senbon" },
+    { "item": "narutomod:senbon" },
+    { "item": "narutomod:senbon" }
+  ],
+  "result": { "item": "narutomod:poison_senbon", "count": 4 }
+}

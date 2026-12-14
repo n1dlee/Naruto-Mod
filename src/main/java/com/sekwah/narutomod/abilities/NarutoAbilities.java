@@ -8,6 +8,10 @@ import com.sekwah.narutomod.abilities.jutsus.ChakraFlowAbility;
 import com.sekwah.narutomod.abilities.jutsus.HiraishinTeleportAbility;
 import com.sekwah.narutomod.abilities.jutsus.LightningArmorAbility;
 import com.sekwah.narutomod.abilities.jutsus.LightningShockAbility;
+import com.sekwah.narutomod.abilities.jutsus.MangekyoSignatureAbility;
+import com.sekwah.narutomod.abilities.jutsus.ElementalTechniqueAbility;
+import com.sekwah.narutomod.abilities.utility.ElementalTechnique;
+import com.sekwah.narutomod.abilities.utility.MangekyoSignature;
 import com.sekwah.narutomod.abilities.jutsus.BanshoTeninAbility;
 import com.sekwah.narutomod.abilities.jutsus.CrowGenjutsuAbility;
 import com.sekwah.narutomod.abilities.jutsus.NarakaPathAbility;
@@ -182,6 +186,15 @@ public class NarutoAbilities {
     public static final RegistryObject<GunbaiWindAbility> GUNBAI_WIND = ABILITY.register("gunbai_wind", GunbaiWindAbility::new);
     public static final RegistryObject<KotoamatsukamiAbility> KOTOAMATSUKAMI = ABILITY.register("kotoamatsukami", KotoamatsukamiAbility::new);
     public static final RegistryObject<KamuiPhaseAbility> KAMUI_PHASE = ABILITY.register("kamui_phase", KamuiPhaseAbility::new);
+
+    static {
+        for (var signature : MangekyoSignature.values()) {
+            ABILITY.register(signature.id, () -> new MangekyoSignatureAbility(signature));
+        }
+        for (var technique : ElementalTechnique.values()) {
+            ABILITY.register(technique.id, () -> new ElementalTechniqueAbility(technique));
+        }
+    }
 
     public static final RegistryObject<com.sekwah.narutomod.abilities.jutsus.KamuiWarpAbility> KAMUI_WARP =
             ABILITY.register("kamui_warp", com.sekwah.narutomod.abilities.jutsus.KamuiWarpAbility::new);

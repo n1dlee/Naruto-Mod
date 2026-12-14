@@ -1,6 +1,7 @@
 package com.sekwah.narutomod.network.c2s;
 
 import com.sekwah.narutomod.capabilities.NinjaCapabilityHandler;
+import com.sekwah.narutomod.util.SurfaceWalkFrame;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
@@ -24,14 +25,13 @@ public class ServerWallWalkDetachPacket {
                     return;
                 }
                 player.getCapability(NinjaCapabilityHandler.NINJA_DATA).ifPresent(ninjaData -> {
-                    if (ninjaData.isWallWalkAttached()) {
-                        // Restore gravity before detaching
+                    var face = ninjaData.getWallWalkDirection();
+                    if (ninjaData.isWallWalkAttached() && face != null) {
                         player.setNoGravity(false);
                         ninjaData.setWallWalkDetachTicks(14);
-                        // Give a small upward boost when jumping off wall
                         player.resetFallDistance();
-                        var vel = player.getDeltaMovement();
-                        player.setDeltaMovement(vel.x, 0.35, vel.z);
+                        player.setDeltaMovement(SurfaceWalkFrame.detach(face, player.getDeltaMovement()));
+                        player.hurtMarked = true;
                     }
                 });
             });

@@ -1,0 +1,22 @@
+{
+  "parent": "item/handheld",
+  "textures": {"fabric":"narutomod:konohaarmor","particle":"#fabric"},
+  "elements": [
+    {"from":[4.0778,11.1377,4.0778],"to":[11.9222,13.491,11.9222],"faces":{"down":{"texture":"#fabric","uv":[12,1.75,14,3.75]},"up":{"texture":"#fabric","uv":[10,1.75,12,3.75]},"west":{"texture":"#fabric","uv":[8,3.75,10,4]},"north":{"texture":"#fabric","uv":[10,3.75,12,4]},"east":{"texture":"#fabric","uv":[12,3.75,14,4]},"south":{"texture":"#fabric","uv":[14,3.75,16,4]}}},
+    {"from":[4.7838,2.8228,6.3527],"to":[11.2162,12.3928,9.6473],"faces":{"down":{"texture":"#fabric","uv":[7,4,9,5]},"up":{"texture":"#fabric","uv":[5,4,7,5]},"west":{"texture":"#fabric","uv":[4,5,5,8]},"north":{"texture":"#fabric","uv":[5,5,7,8]},"east":{"texture":"#fabric","uv":[7,5,8,8]},"south":{"texture":"#fabric","uv":[8,5,10,8]}}},
+    {"from":[4.5877,2.6266,6.1566],"to":[11.4123,12.5889,9.8434],"faces":{"down":{"texture":"#fabric","uv":[13,8,15,9]},"up":{"texture":"#fabric","uv":[11,8,13,9]},"west":{"texture":"#fabric","uv":[10,9,11,12]},"north":{"texture":"#fabric","uv":[11,9,13,12]},"east":{"texture":"#fabric","uv":[13,9,14,12]},"south":{"texture":"#fabric","uv":[14,9,16,12]}}},
+    {"from":[4.4701,2.509,6.0389],"to":[11.5299,12.7066,9.9611],"faces":{"down":{"texture":"#fabric","uv":[7,8,9,9]},"up":{"texture":"#fabric","uv":[5,8,7,9]},"west":{"texture":"#fabric","uv":[4,9,5,12]},"north":{"texture":"#fabric","uv":[5,9,7,12]},"east":{"texture":"#fabric","uv":[7,9,8,12]},"south":{"texture":"#fabric","uv":[8,9,10,12]}}},
+    {"from":[8.4707,3.0581,9.765],"to":[10.824,5.4114,10.5494],"faces":{"down":{"texture":"#fabric","uv":[14.5,0,15.5,0.5]},"up":{"texture":"#fabric","uv":[13.5,0,14.5,0.5]},"west":{"texture":"#fabric","uv":[13,0.5,13.5,1.5]},"north":{"texture":"#fabric","uv":[13.5,0.5,14.5,1.5]},"east":{"texture":"#fabric","uv":[14.5,0.5,15,1.5]},"south":{"texture":"#fabric","uv":[15,0.5,16,1.5]}}},
+    {"from":[5.176,6.9802,5.9213],"to":[7.2156,9.8042,7.1763],"faces":{"down":{"texture":"#fabric","uv":[8.25,0,9.25,0.75]},"up":{"texture":"#fabric","uv":[7.25,0,8.25,0.75]},"west":{"texture":"#fabric","uv":[6.5,0.75,7.25,2]},"north":{"texture":"#fabric","uv":[7.25,0.75,8.25,2]},"east":{"texture":"#fabric","uv":[8.25,0.75,9,2]},"south":{"texture":"#fabric","uv":[9,0.75,10,2]}}},
+    {"from":[8.7844,6.9802,5.9213],"to":[10.824,9.8042,7.1763],"faces":{"down":{"texture":"#fabric","uv":[9.25,0,8.25,0.75]},"up":{"texture":"#fabric","uv":[8.25,0,7.25,0.75]},"west":{"texture":"#fabric","uv":[7.25,0.75,6.5,2]},"north":{"texture":"#fabric","uv":[8.25,0.75,7.25,2]},"east":{"texture":"#fabric","uv":[9,0.75,8.25,2]},"south":{"texture":"#fabric","uv":[10,0.75,9,2]}}},
+    {"from":[11.0593,2.8228,6.3527],"to":[14.3539,12.3928,9.6473],"faces":{"down":{"texture":"#fabric","uv":[13,4,12,5]},"up":{"texture":"#fabric","uv":[12,4,11,5]},"west":{"texture":"#fabric","uv":[11,5,10,8]},"north":{"texture":"#fabric","uv":[12,5,11,8]},"east":{"texture":"#fabric","uv":[13,5,12,8]},"south":{"texture":"#fabric","uv":[14,5,13,8]}}},
+    {"from":[10.8632,2.6266,6.1566],"to":[14.55,12.5889,9.8434],"faces":{"down":{"texture":"#fabric","uv":[14,12,15,13]},"up":{"texture":"#fabric","uv":[13,12,14,13]},"west":{"texture":"#fabric","uv":[12,13,13,16]},"north":{"texture":"#fabric","uv":[13,13,14,16]},"east":{"texture":"#fabric","uv":[14,13,15,16]},"south":{"texture":"#fabric","uv":[15,13,16,16]}}},
+    {"from":[1.6461,2.8228,6.3527],"to":[4.9407,12.3928,9.6473],"faces":{"down":{"texture":"#fabric","uv":[12,4,13,5]},"up":{"texture":"#fabric","uv":[11,4,12,5]},"west":{"texture":"#fabric","uv":[10,5,11,8]},"north":{"texture":"#fabric","uv":[11,5,12,8]},"east":{"texture":"#fabric","uv":[12,5,13,8]},"south":{"texture":"#fabric","uv":[13,5,14,8]}}},
+    {"from":[1.45,2.6266,6.1566],"to":[5.1368,12.5889,9.8434],"faces":{"down":{"texture":"#fabric","uv":[15,12,14,13]},"up":{"texture":"#fabric","uv":[14,12,13,13]},"west":{"texture":"#fabric","uv":[13,13,12,16]},"north":{"texture":"#fabric","uv":[14,13,13,16]},"east":{"texture":"#fabric","uv":[15,13,14,16]},"south":{"texture":"#fabric","uv":[16,13,15,16]}}}
+  ],
+  "display": {
+    "gui": {"rotation":[19,34,0],"scale":[0.97,0.97,0.97]},
+    "ground": {"rotation":[72,12,0],"translation":[0,2.5,0],"scale":[0.65,0.65,0.65]},
+    "fixed": {"scale":[0.9,0.9,0.9]}
+  }
+}

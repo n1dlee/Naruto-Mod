@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "D  ",
+    "F F",
+    "F F"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:brown_dye"
+    },
+    "F": {
+      "item": "narutomod:fabric_reinforced"
+    }
+  },
+  "result": {
+    "item": "narutomod:stone_field_boots",
+    "count": 1
+  }
+}

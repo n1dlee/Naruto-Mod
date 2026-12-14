@@ -1,0 +1,121 @@
+{
+  "parent": "narutomod:custom/spearretractable0",
+  "textures": {
+    "0": "narutomod:blocks/black_stick",
+    "particle": "narutomod:blocks/black_stick"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        -6,
+        0
+      ],
+      "scale": [
+        0.92,
+        0.92,
+        0.92
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        70,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        -4.4,
+        2.5
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        -6,
+        0
+      ],
+      "scale": [
+        0.92,
+        0.92,
+        0.92
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        70,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        -4.4,
+        2.5
+      ],
+      "scale": [
+        0.84,
+        0.84,
+        0.84
+      ]
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "narutomod:spear_extension": 0.14285714285714285
+      },
+      "model": "narutomod:item/spear_retractable_stage_1"
+    },
+    {
+      "predicate": {
+        "narutomod:spear_extension": 0.2857142857142857
+      },
+      "model": "narutomod:item/spear_retractable_stage_2"
+    },
+    {
+      "predicate": {
+        "narutomod:spear_extension": 0.42857142857142855
+      },
+      "model": "narutomod:item/spear_retractable_stage_3"
+    },
+    {
+      "predicate": {
+        "narutomod:spear_extension": 0.5714285714285714
+      },
+      "model": "narutomod:item/spear_retractable_stage_4"
+    },
+    {
+      "predicate": {
+        "narutomod:spear_extension": 0.7142857142857143
+      },
+      "model": "narutomod:item/spear_retractable_stage_5"
+    },
+    {
+      "predicate": {
+        "narutomod:spear_extension": 0.8571428571428571
+      },
+      "model": "narutomod:item/spear_retractable_stage_6"
+    },
+    {
+      "predicate": {
+        "narutomod:spear_extension": 1
+      },
+      "model": "narutomod:item/spear_retractable_stage_7"
+    }
+  ]
+}

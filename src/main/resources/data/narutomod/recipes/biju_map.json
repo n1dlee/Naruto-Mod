@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["PPP", "XCP", "PPP"],
+  "key": {
+    "P": { "item": "minecraft:paper" },
+    "X": { "item": "narutomod:chakra_paper" },
+    "C": { "item": "minecraft:compass" }
+  },
+  "result": { "item": "narutomod:biju_map", "count": 1 }
+}

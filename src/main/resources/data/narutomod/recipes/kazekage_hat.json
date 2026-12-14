@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " D ",
+    "FPF",
+    " W "
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:green_dye"
+    },
+    "F": {
+      "item": "narutomod:fabric_reinforced"
+    },
+    "P": {
+      "item": "minecraft:paper"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    }
+  },
+  "result": {
+    "item": "narutomod:kazekage_hat",
+    "count": 1
+  }
+}

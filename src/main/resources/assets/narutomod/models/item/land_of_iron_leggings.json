@@ -1,0 +1,16 @@
+{
+  "parent": "item/handheld",
+  "textures": {"fabric":"narutomod:samuraiarmor","particle":"#fabric"},
+  "elements": [
+    {"from":[8.078,1.6579,5.8167],"to":[12.4446,14.3421,10.1833],"faces":{"down":{"texture":"#fabric","uv":[2,4,3,5]},"up":{"texture":"#fabric","uv":[1,4,2,5]},"west":{"texture":"#fabric","uv":[0,5,1,8]},"north":{"texture":"#fabric","uv":[1,5,2,8]},"east":{"texture":"#fabric","uv":[2,5,3,8]},"south":{"texture":"#fabric","uv":[3,5,4,8]}}},
+    {"from":[7.87,1.45,5.6087],"to":[12.6526,14.55,10.3913],"faces":{"down":{"texture":"#fabric","uv":[3,8,2,9]},"up":{"texture":"#fabric","uv":[2,8,1,9]},"west":{"texture":"#fabric","uv":[1,9,0,12]},"north":{"texture":"#fabric","uv":[2,9,1,12]},"east":{"texture":"#fabric","uv":[3,9,2,12]},"south":{"texture":"#fabric","uv":[4,9,3,12]}}},
+    {"from":[4.1272,1.6579,5.8167],"to":[8.4938,14.3421,10.1833],"faces":{"down":{"texture":"#fabric","uv":[3,4,2,5]},"up":{"texture":"#fabric","uv":[2,4,1,5]},"west":{"texture":"#fabric","uv":[1,5,0,8]},"north":{"texture":"#fabric","uv":[2,5,1,8]},"east":{"texture":"#fabric","uv":[3,5,2,8]},"south":{"texture":"#fabric","uv":[4,5,3,8]}}},
+    {"from":[3.9192,1.45,5.6087],"to":[8.7018,14.55,10.3913],"faces":{"down":{"texture":"#fabric","uv":[2,8,3,9]},"up":{"texture":"#fabric","uv":[1,8,2,9]},"west":{"texture":"#fabric","uv":[0,9,1,12]},"north":{"texture":"#fabric","uv":[1,9,2,12]},"east":{"texture":"#fabric","uv":[2,9,3,12]},"south":{"texture":"#fabric","uv":[3,9,4,12]}}},
+    {"from":[3.3474,9.0397,6.9603],"to":[4.3871,13.1984,9.0397],"faces":{"down":{"texture":"#fabric","uv":[0.75,0,1,0.5]},"up":{"texture":"#fabric","uv":[0.5,0,0.75,0.5]},"west":{"texture":"#fabric","uv":[0,0.5,0.5,1.5]},"north":{"texture":"#fabric","uv":[0.5,0.5,0.75,1.5]},"east":{"texture":"#fabric","uv":[0.75,0.5,1.25,1.5]},"south":{"texture":"#fabric","uv":[1.25,0.5,1.5,1.5]}}}
+  ],
+  "display": {
+    "gui": {"rotation":[19,34,0],"scale":[0.97,0.97,0.97]},
+    "ground": {"rotation":[72,12,0],"translation":[0,2.5,0],"scale":[0.65,0.65,0.65]},
+    "fixed": {"scale":[0.9,0.9,0.9]}
+  }
+}

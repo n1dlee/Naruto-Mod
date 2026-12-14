@@ -20,9 +20,15 @@ import net.minecraft.world.level.Level;
 public class SenbonItem extends Item {
 
     protected Multimap<Attribute, AttributeModifier> weaponAttributes;
+    private final boolean poisoned;
 
     public SenbonItem(Properties properties) {
+        this(properties, false);
+    }
+
+    public SenbonItem(Properties properties, boolean poisoned) {
         super(properties);
+        this.poisoned = poisoned;
         ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
         builder.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Tool modifier", 1D, AttributeModifier.Operation.ADDITION));
         builder.put(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_UUID, "Tool modifier", -1.8F, AttributeModifier.Operation.ADDITION));
@@ -33,28 +39,33 @@ public class SenbonItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
         ItemStack usedItem = playerIn.getItemInHand(handIn);
 
-        worldIn.playSound(null, playerIn.getX(), playerIn.getY(), playerIn.getZ(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.0F, 1.0F / (worldIn.random.nextFloat() * 0.4F + 1.2F) + 0.5F);
-        if (!worldIn.isClientSide) {
-            AbstractArrow kunaiEntity = createShootingEntity(worldIn, playerIn);
-
-            kunaiEntity.shootFromRotation(playerIn, playerIn.getXRot(), playerIn.getYRot(), 0.0F, 3.0F, 1.0F);
-            kunaiEntity.setBaseDamage(0.5);
-
-            worldIn.addFreshEntity(kunaiEntity);
+        if (playerIn.getCooldowns().isOnCooldown(this) || playerIn.isSpectator()) {
+            return InteractionResultHolder.fail(usedItem);
         }
-
-
+        if (worldIn.isClientSide) {
+            return InteractionResultHolder.success(usedItem);
+        }
+        AbstractArrow needle = createShootingEntity(worldIn, playerIn);
+        needle.shootFromRotation(playerIn, playerIn.getXRot(), playerIn.getYRot(), 0, 3, .4f);
+        needle.setBaseDamage(0.5);
+        if (!worldIn.addFreshEntity(needle)) {
+            return InteractionResultHolder.fail(usedItem);
+        }
+        worldIn.playSound(null, playerIn.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, .8f,
+                poisoned ? 1.42f : 1.2f);
         if (!playerIn.getAbilities().instabuild) {
             usedItem.shrink(1);
         }
-
-        return InteractionResultHolder.sidedSuccess(usedItem, worldIn.isClientSide);
-
+        if (poisoned) {
+            playerIn.getCooldowns().addCooldown(this, 8);
+        }
+        return InteractionResultHolder.consume(usedItem);
     }
 
     public AbstractArrow createShootingEntity(Level worldIn, Player playerIn) {
 
         SenbonEntity entity = new SenbonEntity(worldIn, playerIn);
+        entity.setPoisoned(poisoned);
 
         entity.pickup = playerIn.getAbilities().instabuild ?
                 AbstractArrow.Pickup.CREATIVE_ONLY: AbstractArrow.Pickup.ALLOWED;

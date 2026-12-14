@@ -1,0 +1,7 @@
+{
+  "parent": "narutomod:custom/cleaver",
+  "textures": {
+    "0": "narutomod:blocks/cleaver",
+    "particle": "narutomod:blocks/cleaver"
+  }
+}
