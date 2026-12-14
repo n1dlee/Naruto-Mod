@@ -1934,22 +1934,22 @@ public class NinjaData implements INinjaData, ICapabilityProvider {
                     if (ability instanceof Ability.Channeled channeled) {
                         channeled.handleChannelling(player, this, this.ticksChanneled);
                     }
-                } else {
-                    // Running out of resources is a release like any other. It used to fire
-                    // the technique and register nothing, so letting your chakra run dry was
-                    // strictly better than letting go: a fully charged Kirin could strike
-                    // with no cooldown at all.
-                    if (this.ticksChanneled > 0) {
-                        com.sekwah.narutomod.abilities.ChannelCompletion.finish(
-                                player, this, ability, this.ticksChanneled - 1,
-                                com.sekwah.narutomod.abilities.ChannelCompletion.Reason.EXHAUSTED);
+                    // Only a billed tick counts. Counting refused ones too let a channel whose
+                    // very first payment failed stay open with one "tick" on the clock, and a
+                    // release on the next tick then cast the technique for nothing.
+                    if (this.currentlyChanneled != null) {
+                        this.ticksChanneled++;
                     }
+                } else {
+                    // A refused payment ends the channel, and the counter already holds
+                    // exactly the ticks that were paid for. With none paid, finish closes the
+                    // channel without a cast.
+                    com.sekwah.narutomod.abilities.ChannelCompletion.finish(
+                            player, this, ability, this.ticksChanneled,
+                            com.sekwah.narutomod.abilities.ChannelCompletion.Reason.EXHAUSTED);
                 }
             } else {
                 LOGGER.error("Somehow non channeled ability has been set to ninja data {}", this.currentlyChanneled);
-            }
-            if (this.currentlyChanneled != null) {
-                this.ticksChanneled++;
             }
         }
 

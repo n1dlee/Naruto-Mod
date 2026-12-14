@@ -199,6 +199,13 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Sources carry Cyrillic literals (the Russian boss aliases in BossSummonCommand). Without
+// this javac reads them in the platform charset - windows-1251 here - and the aliases compile
+// to mojibake that no typed name can match.
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
 test {
     useJUnitPlatform()
     workingDir layout.buildDirectory.get().asFile

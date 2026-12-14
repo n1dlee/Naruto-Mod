@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.8-RELEASE (2026-12-14)
+
+* Channelled jutsu now count only the ticks that were paid for. A channel whose first payment is refused closes at once. Previously, releasing on the next tick still cast the jutsu for nothing.
+* When chakra runs out mid-channel, the jutsu releases at the charge actually paid for. Previously it lost the last paid tick.
+* Russian boss names in `/ninja summon` (`пейн`, `конан` and others) resolve on systems whose default charset is not UTF-8. The build now compiles sources as UTF-8.
+
 ## 3.1.7-RELEASE (2026-11-29)
 
 * Added `/ninja summon <boss> [pos]` with name completion for all bosses. Manually spawned bosses receive their correct name, stats, chakra and equipment. Old variant IDs remain compatible.
