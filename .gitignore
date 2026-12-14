@@ -34,3 +34,6 @@ yarn-error.log*
 
 # Python bytecode from tools/
 __pycache__/
+
+# Third-party mod (All Rights Reserved), kept locally for reference only
+NinshuOrigins/
